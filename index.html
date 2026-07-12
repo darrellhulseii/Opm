@@ -389,7 +389,7 @@ function buildSaitama(){ // bald, yellow suit, white cape, red gloves
   return g;
 }
 function buildGenos(){ // blond spiky hair, dark sclera + amber eyes, grey metal arms w/ orange cores, black tank
-  var g=person({skin:0xf0d0b0, suit:0x1a1a20, sleeve:0x1a1a20, pants:0x24242c, eye:0xf0a020});
+  var g=person({skin:0xf0d0b0, suit:0x3a3f4e, sleeve:0x3a3f4e, pants:0x1e2028, eye:0xf0a020});
   // dark sclera around the amber eyes
   g.userData.head.children.forEach(function(o){ if(o.geometry&&o.geometry.type==='BoxGeometry'&&o.position.z>0.15&&Math.abs(o.position.x)>0.05&&o.position.y<0.1){ o.material=mat(0xf0a020,{em:0xf0a020,emI:0.9}); } });
   var scl=box(0.44,0.16,0.02,0x14100a); scl.position.set(0,0.02,0.175); g.userData.head.add(scl);
@@ -408,9 +408,28 @@ function buildGenos(){ // blond spiky hair, dark sclera + amber eyes, grey metal
     var palm=sph(0.11,0x60686f); palm.position.y=-0.95; a.add(palm);
     var vent=cyl(0.09,0.09,0.05,0xff7a1a,10,{em:0xff7a1a,emI:1}); vent.position.y=-1.0; vent.rotation.x=Math.PI/2; a.add(vent);
   });
-  // black tank straps over the chest
-  var strap=box(0.08,0.5,0.02,0x101014); strap.position.set(-0.12,0.95,0.145); g.add(strap);
+  // tank straps + white collar rim over the chest
+  var strap=box(0.08,0.5,0.02,0x2e3340); strap.position.set(-0.12,0.95,0.145); g.add(strap);
   var strap2=strap.clone(); strap2.position.x=0.12; g.add(strap2);
+  var collar=torus(0.16,0.025,0xe8e4da); collar.position.set(0,1.3,0.02); collar.rotation.x=Math.PI/2.4; g.add(collar);
+  // layered silver shoulder pauldrons
+  [-1,1].forEach(function(s){
+    var p1=sph(0.16,0x9aa2ac); p1.scale.set(1.2,0.7,1.05); p1.position.set(0.3*s,1.32,0); g.add(p1);
+    var p2=sph(0.13,0x848c96); p2.scale.set(1.2,0.6,1.0); p2.position.set(0.38*s,1.22,0); g.add(p2);
+    var rivet=sph(0.03,0x5a626b); rivet.position.set(0.3*s,1.42,0.08); g.add(rivet);
+  });
+  // segmented arm plating: joint rings, panel seams, knuckle plates
+  [g.userData.armL,g.userData.armR].forEach(function(a){
+    var r1=cyl(0.115,0.115,0.045,0x70787f); r1.position.y=-0.05; a.add(r1);
+    var r2=cyl(0.105,0.105,0.04,0x70787f); r2.position.y=-0.38; a.add(r2);
+    var r3=cyl(0.115,0.115,0.04,0x70787f); r3.position.y=-0.62; a.add(r3);
+    var seam=box(0.02,0.4,0.02,0x5a626b); seam.position.set(0,-0.72,0.1); a.add(seam);
+    var kn=box(0.14,0.06,0.1,0x848c96); kn.position.set(0,-0.9,0.06); a.add(kn);
+  });
+  // black boots
+  [-1,1].forEach(function(s){
+    var bt=box(0.17,0.16,0.27,0x14141a); bt.position.set(0.13*s,0.08,0.04); g.add(bt);
+  });
   return g;
 }
 function buildMumen(){ // green jumpsuit, white helmet + visor, bicycle-wheel disc on back
@@ -567,15 +586,37 @@ function buildSneck(){ // A-Class Rank 38: purple suit, snake forelock
   var tie=box(0.08,0.3,0.03,0x24202c); tie.position.set(0,1.1,0.16); g.add(tie);
   return g;
 }
-function buildMechaS(){ // Mecha Saitama: chromed bald head, robo take on the hero suit
-  var g=person({skin:0xc0c8d4, hair:0xc0c8d4, hairStyle:'bald', suit:0xe8c83a, sleeve:0xc0c8d4, pants:0xe8c83a, eye:0xff3a2a});
-  var visor=box(0.3,0.06,0.04,0xff3a2a,{em:0xff3a2a,emI:0.8}); visor.position.set(0,0.02,0.21); g.userData.head.add(visor);
-  var bolt1=cyl(0.03,0.03,0.06,0x8a929e); bolt1.position.set(-0.22,0.05,0); bolt1.rotation.z=1.57; g.userData.head.add(bolt1);
-  var bolt2=bolt1.clone(); bolt2.position.x=0.22; g.userData.head.add(bolt2);
-  var core=cyl(0.09,0.09,0.05,0x2a3038); core.position.set(0,1.15,0.16); core.rotation.x=1.57; g.add(core);
-  var coreG=cyl(0.05,0.05,0.06,0x3ae0ff); coreG.material=glowMat(0x3ae0ff,0.9); coreG.position.set(0,1.15,0.17); coreG.rotation.x=1.57; g.add(coreG);
-  var capeW=box(0.56,1.05,0.03,0xf0f0f0); capeW.position.set(0,1.05,-0.2); g.add(capeW);
-  var beltM=box(0.52,0.09,0.3,0x8a929e); beltM.position.y=0.66; g.add(beltM);
+function buildMechaS(){ // the Mad Cyborg: white chassis, black sleeveless top, golden halo, head cables
+  var g=person({skin:0xf0f0ea, hair:0xf0f0ea, hairStyle:'bald', suit:0x14141a, sleeve:0xf0f0ea, pants:0xf0f0ea, eye:0x0a0a0e});
+  // large black oval eyes on a blank white face
+  var eL=sph(0.075,0x0a0a0e); eL.scale.set(1,1.5,0.5); eL.position.set(-0.09,0.03,0.185); g.userData.head.add(eL);
+  var eR=eL.clone(); eR.position.x=0.09; g.userData.head.add(eR);
+  // crown seam over the skull
+  var seam=box(0.02,0.04,0.42,0xc8ccd4); seam.position.set(0,0.22,0); g.userData.head.add(seam);
+  // golden halo floating above the head
+  var halo=torus(0.3,0.025,0xe8c83a,{em:0xe8c83a,emI:0.7}); halo.position.set(0,0.55,0); halo.rotation.x=Math.PI/2; g.userData.head.add(halo);
+  g.userData.ring=halo;
+  // cables rising from the crown
+  for(var i=0;i<5;i++){ var cb=cyl(0.018,0.018,0.95,0xd8dce4);
+    cb.position.set(-0.14+i*0.07,0.72,-0.06); cb.rotation.x=-0.3+i*0.1; cb.rotation.z=(i-2)*0.2; g.userData.head.add(cb); }
+  // gold shoulder pads
+  [-1,1].forEach(function(s){ var sp=sph(0.15,0xe8c83a); sp.scale.set(1.15,0.72,1); sp.position.set(0.3*s,1.32,0); g.add(sp); });
+  // white belt with silver buckle over black trunks
+  var trunks=box(0.5,0.24,0.3,0x14141a); trunks.position.y=0.56; g.add(trunks);
+  var belt=box(0.52,0.07,0.31,0xf0f0ea); belt.position.y=0.7; g.add(belt);
+  var buck=box(0.1,0.07,0.02,0xc0c8d4); buck.position.set(0,0.7,0.17); g.add(buck);
+  // gold knee pads, ankle rings, black boots
+  [-1,1].forEach(function(s){
+    var kp=sph(0.085,0xe8c83a); kp.position.set(0.13*s,0.34,0.09); g.add(kp);
+    var ank=cyl(0.09,0.09,0.05,0xc8ccd4); ank.position.set(0.13*s,0.2,0); g.add(ank);
+    var bt=box(0.16,0.16,0.26,0x14141a); bt.position.set(0.13*s,0.08,0.04); g.add(bt);
+  });
+  // segmented white arms: elbow rings + silver hands
+  [g.userData.armL,g.userData.armR].forEach(function(a){
+    var r1=cyl(0.09,0.09,0.05,0xc8ccd4); r1.position.y=-0.48; a.add(r1);
+    var r2=cyl(0.085,0.085,0.045,0xc8ccd4); r2.position.y=-0.75; a.add(r2);
+    var hand=sph(0.1,0xb8bec8); hand.position.y=-0.92; a.add(hand);
+  });
   return g;
 }
 function buildKingBoss(c){ // King the Ripper: towering, blond, three scars over the left eye
@@ -1306,7 +1347,7 @@ var REIGEN_MOVES = [
 //  HERO ROSTER — 4 playable heroes, each with a full deck
 // ════════════════════════════════════════════════════
 var CHAR = {
- saitama:{key:'saitama',name:'SAITAMA',full:'Saitama \u2014 Caped Baldy (B-Class)',css:'#f0d820',hp:3960,mp:80,build:function(){return buildSaitama();},
+ saitama:{key:'saitama',name:'SAITAMA',full:'Saitama \u2014 Caped Baldy (B-Class)',css:'#f0d820',hp:3960,mp:240,build:function(){return buildSaitama();},
   ult:{name:'SERIOUS PUNCH: SQUARED',dmg:[18000,24000],desc:'Two Serious Punches, colliding as one. The sky peels open.'},
   moves:[
    {name:'Normal Punch',mp:0,dmg:[1250,1750],basic:true,banner:'OK.',desc:'Just a normal punch.'},
@@ -1388,13 +1429,13 @@ var CHAR = {
    {name:'Fang Barrage',mp:18,dmg:[560,760],banner:'FANG BARRAGE',desc:'A dozen strikes before the first lands.'},
    {name:'Rookie Crusher',mp:22,dmg:[640,860],ch:9,banner:'ROOKIE CRUSHER',desc:'The old title, finally earning its name.'},
   ]},
- mecha:{key:'mecha',name:'MECHA SAITAMA',full:'Mecha Saitama \u2014 Mysterious Cyborg on the Saitama Training Regimen',css:'#c0c8d4',hp:560,mp:110,build:function(){return buildMechaS();},
+ mecha:{key:'mecha',name:'MECHA SAITAMA',full:'Mecha Saitama \u2014 The Mad Cyborg, reborn on the Saitama Training Regimen',css:'#e8c83a',hp:2800,mp:110,build:function(){return buildMechaS();},
   moves:[
-   {name:'Normal Rocket Punch',mp:0,dmg:[340,460],basic:true,banner:'OK. (ROBOTIC)',desc:'Just a normal punch. With thrusters.'},
-   {name:'Consecutive Rocket Punches',mp:14,dmg:[620,820],banner:'CONSECUTIVE (ROBOTIC)',desc:'A blur of ordinary fists, mass-produced.'},
+   {name:'Normal Rocket Punch',mp:0,dmg:[1020,1380],basic:true,banner:'OK. (ROBOTIC)',desc:'Just a normal punch. With thrusters.'},
+   {name:'Consecutive Rocket Punches',mp:14,dmg:[1860,2460],banner:'CONSECUTIVE (ROBOTIC)',desc:'A blur of ordinary fists, mass-produced.'},
    {name:'Steel Sideways Jumps',mp:8,shield:true,desc:'Chassis afterimages. Blocks the next hit.'},
-   {name:'Training Regimen',mp:10,heal:true,amt:[120,170],desc:'100 push-ups, 100 sit-ups, 100 squats, 10km \u2014 mid-battle.'},
-   {name:'SERIOUS LASER',mp:24,dmg:[880,1150],ch:9,banner:'SERIOUS LASER',desc:'What he imagines a Serious Punch looks like.'},
+   {name:'Training Regimen',mp:10,heal:true,amt:[360,510],desc:'100 push-ups, 100 sit-ups, 100 squats, 10km \u2014 mid-battle.'},
+   {name:'SERIOUS LASER',mp:24,dmg:[2640,3450],ch:9,banner:'SERIOUS LASER',desc:'What he imagines a Serious Punch looks like.'},
   ]},
 };
 var UNLOCK_AT = {1:'genos', 4:'mumen', 6:'bang', 7:'atomic', 8:'flash', 10:'child'}; // hero joins the patrol roster after clearing this chapter index
@@ -1412,7 +1453,8 @@ function loadMeta(){ try{ var s=localStorage.getItem('opm_meta_v1'); if(s){ var 
 } }catch(e){} }
 function saveMeta(){ try{ localStorage.setItem('opm_meta_v1', JSON.stringify(META)); }catch(e){} }
 function lvlMult(){ return 1+0.08*(META.level-1); }
-function pdmg(range){ return Math.max(1, Math.floor(rng(range)*lvlMult())); }
+function heroBonus(key){ return key==='genos' ? 1+0.15*Math.floor((META.level-1)/3) : 1; } // Genos: +15% per 3 levels
+function pdmg(range,key){ return Math.max(1, Math.floor(rng(range)*lvlMult()*heroBonus(key))); }
 function xpNeed(lv){ return 100+(lv-1)*90; }
 function gainXp(n){
   META.xp+=n; var ups=0;
@@ -1432,7 +1474,8 @@ function applyLevel(healFull){
 }
 function makeFighter(key){
   var d=CHAR[key];
-  return {key:key, def:d, hp:scaledHp(d.hp), maxHp:scaledHp(d.hp), mp:scaledMp(d.mp), maxMp:scaledMp(d.mp), shield:0, guarding:0, mesh:null};
+  var hb=heroBonus(key), hhp=Math.floor(scaledHp(d.hp)*hb), hmp=Math.floor(scaledMp(d.mp)*hb);
+  return {key:key, def:d, hp:hhp, maxHp:hhp, mp:hmp, maxMp:hmp, shield:0, guarding:0, mesh:null};
 }
 function setParty(keys){ B.rosterKeys=keys.slice(0,4); B.party=B.rosterKeys.map(makeFighter); B.serious=0; }
 function partyList(){ return B.party.map(function(f,i){ return {k:'p'+i, f:f, name:f.def.name, css:f.def.css}; }); }
@@ -2025,12 +2068,12 @@ async function _doActor(f,mv){
     setMsg(f.def.name+' rallies '+ (target===f?'the line':target.def.name) +'! +'+pa+' HP. The Serious Gauge surges!','');
     addMeter(25);
   } else if(mv.drain){
-    await sleep(560); var ddmg=pdmg(mv.dmg); B.enemy.hp=Math.max(0,B.enemy.hp-ddmg); hitSpirit(f.def.css); pop(ddmg,f.def.css,ePos());
+    await sleep(560); var ddmg=pdmg(mv.dmg,f.key); B.enemy.hp=Math.max(0,B.enemy.hp-ddmg); hitSpirit(f.def.css); pop(ddmg,f.def.css,ePos());
     var gain=Math.floor(ddmg*0.25); f.hp=Math.min(f.maxHp,f.hp+gain); pop('+'+gain,f.def.css,posOf(key).clone().setY(2));
     setMsg(f.def.name+' drains the target. '+ddmg+' damage, +'+gain+' HP.',''); addMeter(12);
   } else {
     await sleep(560);
-    var dmg=pdmg(mv.dmg); B.enemy.hp=Math.max(0,B.enemy.hp-dmg); hitSpirit(f.def.css); pop(dmg,f.def.css,ePos());
+    var dmg=pdmg(mv.dmg,f.key); B.enemy.hp=Math.max(0,B.enemy.hp-dmg); hitSpirit(f.def.css); pop(dmg,f.def.css,ePos());
     setMsg(f.def.name+': "'+mv.name+'!" '+dmg+' damage!','');
     addMeter(f.key==='saitama'?8:12);
     meteorSplitNote();
@@ -2048,7 +2091,7 @@ async function _doSeriousUlt(f){
   B.busy=true; _deckView='root'; hideDeck(true); try{ animSerious(f); }catch(e){}
   setMsg(f.def.name+' stops smiling. ...He\u2019s serious.','');
   await sleep(1400);
-  var dmg=pdmg(f.def.ult.dmg); B.enemy.hp=Math.max(0,B.enemy.hp-dmg); hitSpirit(f.def.css); pop(dmg,f.def.css,ePos());
+  var dmg=pdmg(f.def.ult.dmg,f.key); B.enemy.hp=Math.max(0,B.enemy.hp-dmg); hitSpirit(f.def.css); pop(dmg,f.def.css,ePos());
   B.serious=0; setMsg('SERIOUS SERIES \u2014 '+f.def.ult.name+'. '+dmg+' damage!!','');
   meteorSplitNote();
   renderHud(); await sleep(800);
