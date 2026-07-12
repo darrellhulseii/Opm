@@ -586,6 +586,14 @@ function buildSneck(){ // A-Class Rank 38: purple suit, snake forelock
   var tie=box(0.08,0.3,0.03,0x24202c); tie.position.set(0,1.1,0.16); g.add(tie);
   return g;
 }
+function buildFubuki(){ // emerald dress, dark bob, fur-trimmed coat, pearl necklace
+  var g=person({skin:0xf0d8c8, hair:0x1c2a24, hairStyle:'bowl', suit:0x1a5a42, sleeve:0x1a5a42, pants:0x14483a, eye:0x2a5a3a});
+  var skirt=cyl(0.28,0.42,0.55,0x1a5a42); skirt.position.y=0.55; g.add(skirt);
+  var fur=torus(0.17,0.05,0xe8e4da); fur.position.set(0,1.32,0.02); fur.rotation.x=Math.PI/2.2; g.add(fur);
+  var pearl=torus(0.12,0.02,0xf0ece2); pearl.position.set(0,1.24,0.06); pearl.rotation.x=Math.PI/2.4; g.add(pearl);
+  var aura=torus(0.5,0.02,0x48e8a8,{em:0x48e8a8,emI:0.6,tr:true,op:0.5}); aura.position.y=1.0; aura.rotation.x=Math.PI/2; g.add(aura); g.userData.ring=aura;
+  return g;
+}
 function buildMechaS(){ // the Mad Cyborg: white chassis, black sleeveless top, golden halo, head cables
   var g=person({skin:0xf0f0ea, hair:0xf0f0ea, hairStyle:'bald', suit:0x14141a, sleeve:0xf0f0ea, pants:0xf0f0ea, eye:0x0a0a0e});
   // large black oval eyes on a blank white face
@@ -1367,6 +1375,7 @@ var CHAR = {
    {name:'Core Reroute',mp:10,heal:true,amt:[90,130],desc:'Reroute the core \u2014 self-repair and restore HP.'},
    {name:'Arms Mode',mp:20,dmg:[640,840],banner:'ARMS MODE',desc:'Swap to heavy combat arms. Maximum output.'},
    {name:'Incinerate: Maximum',mp:24,dmg:[760,980],ch:5,banner:'MAX OUTPUT',desc:'New core installed. New ceiling. Burn it all.'},
+   {name:'Rocket Arm',mp:22,dmg:[950,1250],ch:5,banner:'ROCKET ARM',desc:'Detach. Launch. Devastate. Retrieve. Reattach.'},
    {name:'Blitz Shot',mp:16,dmg:[560,760],ch:8,banner:'BLITZ',desc:'The anti-Garou upgrade package.'},
   ]},
  mumen:{key:'mumen',name:'MUMEN RIDER',full:'Mumen Rider \u2014 Cyclist for Justice (C-Class)',css:'#3a9a4a',hp:650,mp:70,build:function(){return buildMumen();},
@@ -1429,6 +1438,14 @@ var CHAR = {
    {name:'Fang Barrage',mp:18,dmg:[560,760],banner:'FANG BARRAGE',desc:'A dozen strikes before the first lands.'},
    {name:'Rookie Crusher',mp:22,dmg:[640,860],ch:9,banner:'ROOKIE CRUSHER',desc:'The old title, finally earning its name.'},
   ]},
+ fubuki:{key:'fubuki',name:'FUBUKI',full:'Fubuki \u2014 The Blizzard of Hell, B-Class Rank 1',css:'#2aa87a',hp:440,mp:140,build:function(){return buildFubuki();},
+  moves:[
+   {name:'Throwing Rocks',mp:0,dmg:[250,350],basic:true,desc:'Telekinetic gravel. Free, and surprisingly rude.'},
+   {name:'Spinning Whirlwind Attack',mp:14,dmg:[500,680],banner:'WHIRLWIND',desc:'A psychic cyclone that shreds the arena.'},
+   {name:'Psychic Rock Maelstrom',mp:20,dmg:[660,880],banner:'MAELSTROM',desc:'Half the street, airborne and aimed.'},
+   {name:'Make You Wish You Died Dead',mp:26,dmg:[820,1080],banner:'WISH YOU DIED DEAD',desc:'Her signature threat, weaponized verbatim.'},
+   {name:'Blizzard Group Attack',mp:22,dmg:[700,920],fx:'blizzard',banner:'BLIZZARD GROUP!!',desc:'The entire B-Class squad, in suits, at a full sprint.'},
+  ]},
  mecha:{key:'mecha',name:'MECHA SAITAMA',full:'Mecha Saitama \u2014 The Mad Cyborg, reborn on the Saitama Training Regimen',css:'#e8c83a',hp:2800,mp:110,build:function(){return buildMechaS();},
   moves:[
    {name:'Normal Rocket Punch',mp:0,dmg:[1020,1380],basic:true,banner:'OK. (ROBOTIC)',desc:'Just a normal punch. With thrusters.'},
@@ -1438,7 +1455,7 @@ var CHAR = {
    {name:'SERIOUS LASER',mp:24,dmg:[2640,3450],ch:9,banner:'SERIOUS LASER',desc:'What he imagines a Serious Punch looks like.'},
   ]},
 };
-var UNLOCK_AT = {1:'genos', 4:'mumen', 6:'bang', 7:'atomic', 8:'flash', 10:'child'}; // hero joins the patrol roster after clearing this chapter index
+var UNLOCK_AT = {1:'genos', 4:['mumen','fubuki'], 6:'bang', 7:'atomic', 8:'flash', 10:'child'}; // hero(es) join the patrol roster after clearing this chapter index
 
 // ════════════════════════════════════════════════════
 //  LEVEL-UP SYSTEM — squad-wide level, XP from every incident
@@ -1453,7 +1470,7 @@ function loadMeta(){ try{ var s=localStorage.getItem('opm_meta_v1'); if(s){ var 
 } }catch(e){} }
 function saveMeta(){ try{ localStorage.setItem('opm_meta_v1', JSON.stringify(META)); }catch(e){} }
 function lvlMult(){ return 1+0.08*(META.level-1); }
-function heroBonus(key){ return key==='genos' ? 1+0.15*Math.floor((META.level-1)/3) : 1; } // Genos: +15% per 3 levels
+function heroBonus(key){ return key==='genos' ? 1+0.50*Math.floor((META.level-1)/3) : 1; } // Genos: +50% per 3 levels
 function pdmg(range,key){ return Math.max(1, Math.floor(rng(range)*lvlMult()*heroBonus(key))); }
 function xpNeed(lv){ return 100+(lv-1)*90; }
 function gainXp(n){
@@ -1513,7 +1530,7 @@ var JOBS = [
   client:"DISPATCH \u2014 THREAT LEVEL: DRAGON OR ABOVE. Orbital warship over A-City. District erased. S-Class mobilized.",
   lore:"SEASON ONE CLOSED. The registry finally lists him: SAITAMA, B-CLASS. The rankings remain a mystery."},
  // ── SEASON 2 ──
- {name:'Gouketsu', kind:'gouketsu', color:'#e88a2a', hp:30000, atk:240, season:2, party:['genos','bang'],
+ {name:'Gouketsu', kind:'gouketsu', color:'#e88a2a', hp:30000, atk:240, season:2, party:['sneck','genos'],
   synopsis:"CASE FILE 07 \u2014 The monsters have organized, and their recruiter crashes a packed martial-arts tournament: a former human champion who traded his humanity for monstrous power, offering every fighter present the same bargain. An old master and a young cyborg answer instead \u2014 discipline and firepower against a shortcut \u2014 and the arena learns that fifty years of showing up beats one bite of a monster cell.",
   client:"DISPATCH \u2014 THREAT LEVEL: DRAGON. Monster Association recruiter at the Super Fight arena. Hostage situation in progress.",
   lore:"Every monster cell in the arena was incinerated on site. No fighter took the bargain."},
@@ -1628,13 +1645,14 @@ var STORY = [
  { intro:[
     {n:'CH.07 \u2014 THE MONSTERS ORGANIZE', t:"Monsters are recruiting. At a packed martial arts tournament, an ogre in a gi crashes the finals with a job offer: swallow this cell and become a monster \u2014 or die where you stand."},
     {n:'GOUKETSU', t:"I was human once. A champion. Then I found REAL strength. One bite, fighters. Join the Monster Association... or be the demonstration."},
-    {n:'BANG', t:"I have a Dojo that has been passed down from me for centuries \u2014 let me show you what these old bones can do."},
-    {n:'BANG', t:"Hmph. In my day, strength meant discipline. You traded your humanity for a shortcut, boy. Let this old man show you what the long road builds."},
-    {n:'GENOS', t:"Silver Fang. I'll burn his flanks \u2014 your fist takes his center. Nobody in this arena becomes a monster today."},
+    {n:'SNECK', t:"I may be the lowest rank A hero but I can still fight."},
+    {n:'SNECK', t:"I don't just crush rookies, I crush enemies too."},
+    {n:'GENOS', t:"Then prove it, A-Class. I'll burn his flanks \u2014 your Snake Fist takes his center. Nobody in this arena becomes a monster today."},
    ],
    outro:[
-    {n:'GOUKETSU', t:"Impossible... a geezer and a half-wrecked machine... where does strength like this COME from..."},
-    {n:'BANG', t:"From showing up every single day for fifty years, whelp. Water flows. Rock breaks. Class dismissed."},
+    {n:'GOUKETSU', t:"Impossible... a snake and a half-wrecked machine... where does strength like this COME from..."},
+    {n:'SNECK', t:"(straightening his ruined suit) From getting humbled once and showing up anyway. Write THAT on the incident report."},
+    {n:'BANG', t:"(arriving through the wreckage) Well fought, both of you. I have a Dojo that has been passed down from me for centuries \u2014 let me show you what these old bones can do."},
     {n:'\u2726 HERO UNLOCKED', t:"BANG (Silver Fang), master of Water Stream Rock Smashing Fist, joins the roster!"},
    ]},
  { intro:[
@@ -1703,6 +1721,11 @@ var STORY = [
     {n:'GAROU', t:"(human again, on his knees in the crater, the borrowed power gone) ...I lost. To a guy who was never even angry at me. Not once. What kind of hero IS that..."},
     {n:'SAITAMA', t:"The kind with free time on Saturdays. You want to get strong for real? A hundred of everything. Ten kilometers. Every single day. And go apologize to your teacher \u2014 he's been worried sick."},
     {n:'DISPATCH', t:"SEASON THREE: CLOSED. Threat neutralized. The hunter walked out of the crater as a human being. The file ends the way the good ones do: quietly."},
+    {n:'SAITAMA', t:"<small>FIRST I LOSE MY DINNER, AND ON TOP OF THAT, SOMETHING INTERRUPTS MY SLEEP. IF THIS DAY GETS ANY SHITTIER, I'LL END UP DESTROYING THE EARTH.</small>"},
+    {n:'SAITAMA', t:"...Hey, Genos. You're a true student and disciple of mine and I'm grateful for you. Have I ever told you the story about how I got my hero suit?"},
+    {n:'\u2014 FADE OUT \u2014', t:"The crater, the stars, and one very long story about an old man, a chin monster, and a gift of yellow fabric..."},
+    {n:'GENOS', t:"Master! I will make you a better suit!"},
+    {n:'SAITAMA', t:"You weren't even listening, were you."},
    ]},
 ];
 
@@ -1903,11 +1926,14 @@ var BONUS_POST={
      {n:'SAITAMA', t:"You require RENT. ...Wait, you'll actually pay? Okay, the corner's yours. Dinner is udon. Don't tell me a machine can't eat udon \u2014 this is non-negotiable."} ],
  2:[ {n:'\u2727 BONUS SCENE \u2014 THE HERO EXAM', t:"National Hero Registry testing center. Side-jump reps: record shattered. Sprint: the timer gives up. Punch machine: the machine leaves the building."},
      {n:'EXAMINER', t:"Physical: highest score in recorded history. Written: ...fifty. Combined result: Saitama \u2014 C-Class, Rank 388. Congratulations?"},
+     {n:'EXAMINER', t:"(quietly, watching the wreckage of the punch machine) ...It's as if a God resides in that body."},
      {n:'GENOS', t:"S-Class, Rank 17. Teacher, I will file a formal objection immediately."},
      {n:'SAITAMA', t:"C-Class... I destroy the punch machine and they take points OFF for it. Whatever. It's official now. I'm a professional hero."} ],
  4:[ {n:'\u2727 BONUS SCENE \u2014 THE BOOS', t:"Outside the shelter, the crowd murmurs: 'The ones before him softened it up... then baldy stole the kill.' The wounded heroes lower their heads."},
      {n:'SAITAMA', t:"(loudly, hands in pockets) Yeah, lucky me! Those guys beat it half to death and I just cleaned up! Great job weakening it for me, everyone! Hahaha!"},
-     {n:'MUMEN RIDER', t:"...He took the boos on purpose. So everyone who bled today walks home a hero. Nobody saw it. I saw it."} ],
+     {n:'MUMEN RIDER', t:"...He took the boos on purpose. So everyone who bled today walks home a hero. Nobody saw it. I saw it."},
+     {n:'FUBUKI', t:"(stepping out of a black sedan, flanked by suits) The Blizzard Group monitors everything in B-Class... and what I just watched was NOT B-Class. You interest me, baldy. Consider me... adjacent."},
+     {n:'\u2726 HERO UNLOCKED', t:"FUBUKI, the Blizzard of Hell, joins the roster!"} ],
  7:[ {n:'\u2727 BONUS SCENE \u2014 GAME NIGHT', t:"That night, at King's place: the Strongest Man on Earth and the strongest man on Earth split a fighting game. The Strongest Man on Earth is up twenty-seven matches to zero."},
      {n:'KING', t:"(the King Engine rumbling; sweating at the controller) Saitama. Your button-mashing has no technique whatsoever."},
      {n:'SAITAMA', t:"REMATCH. Best of a hundred. I can't lose to monsters, King, so I'm beating YOU at something. Eventually. Tonight. Don't sleep."} ],
@@ -1944,6 +1970,9 @@ function beginBattle(){
   showScreen('battle-screen');
   hideDeck(false); renderHud(); renderDeck();
   setMsg(job.name+' looms over the battlefield!');
+  if(B.rosterKeys.indexOf('genos')>=0 && (B.rosterKeys.indexOf('bang')>=0 || B.rosterKeys.indexOf('fubuki')>=0)){
+    setMsg('GENOS: "Before we begin \u2014 for the record \u2014 I am Master Saitama\u2019s TRUE disciple. The first. The only. Now, fighting stances."','');
+  }
 }
 function renderHud(){
   var p0=B.party[0], p1=B.party[1];
@@ -2025,6 +2054,22 @@ function meteorSplitNote(){
     setMsg('The strike cleaves the meteor \u2014 a massive chunk shears off and burns away!','');
   }
 }
+function blizzardRush(){ // B-Class agents in black suits charge the enemy line
+  for(var i=0;i<6;i++){
+    (function(i){
+      var m=person({skin:0xe8c8a0, hair:0x1a1a20, hairStyle:(i%2?'slick':'bowl'), suit:0x16161c, sleeve:0x16161c, pants:0x111116, eye:0x1a1a1a});
+      var tie=box(0.06,0.26,0.02,(i%2?0x8a2a2a:0x2a3a6a)); tie.position.set(0,1.08,0.16); m.add(tie);
+      m.scale.set(0.85,0.85,0.85);
+      m.position.set(-3+i*1.2+(Math.random()-0.5)*0.4, 0, 5.5+Math.random()*1.2);
+      m.rotation.y=Math.PI;
+      scene.add(m);
+      var run={t:0}; var sx=m.position.x;
+      tween(m.position,{x:sx*0.25,z:-1.2},700+i*70,'in');
+      var hop=setInterval(function(){ m.position.y=Math.abs(Math.sin(Date.now()/60+i))*0.14; },16);
+      setTimeout(function(){ try{ auraBurst(m.position.clone().setY(1),'#2aa87a',3); }catch(e){} clearInterval(hop); scene.remove(m); }, 800+i*70);
+    })(i);
+  }
+}
 // hand play to the next living hero after `fromKey`; the monster acts when the round ends
 async function advanceTurn(fromKey){
   if(checkWin()) return;
@@ -2072,7 +2117,8 @@ async function _doActor(f,mv){
     var gain=Math.floor(ddmg*0.25); f.hp=Math.min(f.maxHp,f.hp+gain); pop('+'+gain,f.def.css,posOf(key).clone().setY(2));
     setMsg(f.def.name+' drains the target. '+ddmg+' damage, +'+gain+' HP.',''); addMeter(12);
   } else {
-    await sleep(560);
+    if(mv.fx==='blizzard'){ try{ blizzardRush(); }catch(e){} await sleep(820); }
+    else await sleep(560);
     var dmg=pdmg(mv.dmg,f.key); B.enemy.hp=Math.max(0,B.enemy.hp-dmg); hitSpirit(f.def.css); pop(dmg,f.def.css,ePos());
     setMsg(f.def.name+': "'+mv.name+'!" '+dmg+' damage!','');
     addMeter(f.key==='saitama'?8:12);
@@ -2288,8 +2334,9 @@ function showVictoryCard(job){
     var idx = B.jobIndex, last = B.jobIndex>=JOBS.length-1;
     // save story progress + unlock heroes right away
     if((META.chapter||0)<=idx) META.chapter=idx+1;
-    var rec=UNLOCK_AT[idx], recMsg='';
-    if(rec && !META.recruits[rec]){ META.recruits[rec]=true; recMsg='<br><br><b style="color:#e8b23a">\u2726 HERO UNLOCKED: '+CHAR[rec].name+'</b> \u2014 add them to the squad from HEROES &amp; LEVEL.'; }
+    var recMsg='';
+    [].concat(UNLOCK_AT[idx]||[]).forEach(function(rec){
+      if(rec && !META.recruits[rec]){ META.recruits[rec]=true; recMsg+='<br><br><b style="color:#e8b23a">\u2726 HERO UNLOCKED: '+CHAR[rec].name+'</b> \u2014 add them to the squad from HEROES &amp; LEVEL.'; } });
     saveMeta();
     $('rStamp').textContent='済'; $('rTitle').textContent='THREAT ELIMINATED'; $('rTitle').style.color='#d3202a';
     $('rBody').innerHTML='<b>'+job.name+'</b><br>'+job.lore+'<br><br>'
@@ -2650,6 +2697,7 @@ var SIDE_QUESTS=[
   outro:[
    {n:'SUIRYU', t:"(on his knees, laughing and crying at once) You just... walked in and ended it. That's what a hero is. That's what I was supposed to be."},
    {n:'SUIRYU', t:"I want to be a strong hero just like you Saitama. Kicks and all. Let me fight beside you \u2014 I'll even train. Actually train."},
+   {n:'SAITAMA', t:"I have enough disciples. Just be a hero and be a good guy."},
   ]},
  {id:'q_madcyborg', squad:'solo', once:true, reward:'mecha', title:'MYSTERY: THE MAD CYBORG',
   intro:[
