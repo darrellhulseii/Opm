@@ -119,6 +119,26 @@ button{font-family:inherit;cursor:pointer;border:none;}
 #cutBox{z-index:2;}
 @keyframes cutpop{0%{transform:translateY(8px);opacity:0}100%{transform:none;opacity:1}}
 #cutName.cutpop{animation:cutpop .25s ease-out;}
+#mg{position:fixed;inset:0;z-index:70;display:none;background:rgba(12,10,18,.92);
+  align-items:center;justify-content:center;font-family:'Bebas Neue',sans-serif;}
+#mg.show{display:flex;}
+#mgCard{width:min(440px,92vw);background:var(--paper,#f0ece2);color:var(--ink,#14131a);
+  border:3px solid var(--ink,#14131a);box-shadow:8px 8px 0 rgba(211,32,42,.65);padding:18px 16px 16px;position:relative;}
+#mgCard h2{font-size:26px;letter-spacing:2px;margin:0 0 4px;}
+#mgCard .sub{font-family:Georgia,serif;font-size:13px;opacity:.85;margin-bottom:12px;line-height:1.35;}
+.mgBtn{display:block;width:100%;margin:8px 0;padding:12px;font-family:'Bebas Neue';font-size:18px;letter-spacing:2px;
+  background:var(--ink,#14131a);color:var(--paper,#f0ece2);border:0;box-shadow:3px 3px 0 rgba(20,19,26,.4);}
+.mgBtn.alt{background:#d3202a;}
+.mgBtn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 rgba(20,19,26,.4);}
+#mgBar{height:26px;border:3px solid var(--ink,#14131a);background:#dcd6c8;position:relative;margin:14px 0;}
+#mgFill{position:absolute;left:0;top:0;bottom:0;width:0%;background:linear-gradient(90deg,#12a894,#e8b23a 60%,#d3202a);}
+#mgZone{position:absolute;right:4%;top:-6px;bottom:-6px;width:6%;border:2px dashed #d3202a;}
+#mgGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0;}
+#mgGrid button{aspect-ratio:1;font-size:34px;background:#dcd6c8;border:3px solid var(--ink,#14131a);}
+#mgFlash{height:150px;display:flex;align-items:center;justify-content:center;font-size:34px;letter-spacing:3px;
+  border:3px solid var(--ink,#14131a);background:#dcd6c8;margin:12px 0;user-select:none;}
+#mgFlash.go{background:#d3202a;color:#fff;}
+.mgScore{font-size:20px;text-align:center;margin:6px 0;}
 </style>
 </head>
 <body>
@@ -200,6 +220,7 @@ button{font-family:inherit;cursor:pointer;border:none;}
         <button class="cmd" onclick="exploreRest()">🍢 TAKE A BREAK<span class="dsc">Restore some HP & MP</span></button>
         <button class="cmd" onclick="nextDistrict()">🚃 NEXT CITY<span class="dsc">Ride to the next city zone</span></button>
         <button class="cmd" style="grid-column:1 / -1;" onclick="startSideQuest()">🛒 SIDE QUEST: SALE DAY<span class="dsc">Saitama goes grocery shopping. It never goes smoothly.</span></button>
+        <button class="cmd" style="grid-column:1 / -1;" onclick="openArcade()">🕹 HERO ARCADE<span class="dsc">Mini games — earn bonus XP between patrols</span></button>
         <button class="cmd back" onclick="showScreen('title-screen'); currentMode='title'; buildTitleScene(); $('joy').style.display='none';">◀ BACK TO HQ</button>
       </div>
     </div>
@@ -216,6 +237,7 @@ button{font-family:inherit;cursor:pointer;border:none;}
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<div id="mg"><div id="mgCard"></div></div>
 <script>
 'use strict';
 function sleep(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
@@ -425,6 +447,7 @@ function buildGenos(){ // blond spiky hair, dark sclera + amber eyes, grey metal
     var r3=cyl(0.115,0.115,0.04,0x70787f); r3.position.y=-0.62; a.add(r3);
     var seam=box(0.02,0.4,0.02,0x5a626b); seam.position.set(0,-0.72,0.1); a.add(seam);
     var kn=box(0.14,0.06,0.1,0x848c96); kn.position.set(0,-0.9,0.06); a.add(kn);
+    a.scale.y=0.5; // half-length arms
   });
   // black boots
   [-1,1].forEach(function(s){
@@ -1358,15 +1381,15 @@ var CHAR = {
  saitama:{key:'saitama',name:'SAITAMA',full:'Saitama \u2014 Caped Baldy (B-Class)',css:'#f0d820',hp:3960,mp:240,build:function(){return buildSaitama();},
   ult:{name:'SERIOUS PUNCH: SQUARED',dmg:[18000,24000],desc:'Two Serious Punches, colliding as one. The sky peels open.'},
   moves:[
-   {name:'Normal Punch',mp:0,dmg:[1250,1750],basic:true,banner:'OK.',desc:'Just a normal punch.'},
-   {name:'Serious Punch',mp:20,dmg:[6000,8000],banner:'SERIOUS PUNCH',desc:'The Serious Series. Weather patterns will be affected.'},
-   {name:'Super Serious Punch',mp:30,dmg:[9000,12000],banner:'SUPER SERIOUS',desc:'Beyond serious. The atmosphere files a complaint.'},
-   {name:'Consecutive Normal Punches',mp:12,dmg:[2350,3250],banner:'CONSECUTIVE',desc:'A blur of ordinary fists.'},
+   {name:'Normal Punch',mp:0,dmg:[1250,1750],basic:true,banner:'OK.',anim:'ok',desc:'Just a normal punch.'},
+   {name:'Serious Punch',mp:20,dmg:[6000,8000],banner:'SERIOUS PUNCH',anim:'mega',desc:'The Serious Series. Weather patterns will be affected.'},
+   {name:'Super Serious Punch',mp:30,dmg:[9000,12000],banner:'SUPER SERIOUS',anim:'mega2',desc:'Beyond serious. The atmosphere files a complaint.'},
+   {name:'Consecutive Normal Punches',mp:12,dmg:[2350,3250],banner:'CONSECUTIVE',anim:'barrage',desc:'A blur of ordinary fists.'},
    {name:'Serious Sideways Jumps',mp:8,shield:true,desc:'Untouchable afterimages. Blocks the next hit.'},
-   {name:'Table Flip',mp:16,dmg:[3200,4200],banner:'TABLE FLIP',desc:'Flip the battlefield like a dinner table.'},
-   {name:'Meteor Splitter',mp:14,dmg:[2800,3700],ch:3,banner:'SPLIT!',desc:'One rising blow. Big rocks become small rocks.'},
-   {name:'Serious Headbutt',mp:18,dmg:[3600,4600],ch:6,banner:'SERIOUS HEADBUTT',desc:'Forehead first. Deeply unfair.'},
-   {name:'Omni-Directional Punch',mp:22,dmg:[4200,5400],ch:9,banner:'EVERYWHERE',desc:'Punches arriving from every direction at once.'},
+   {name:'Table Flip',mp:16,dmg:[3200,4200],banner:'TABLE FLIP',anim:'flip',desc:'Flip the battlefield like a dinner table.'},
+   {name:'Meteor Splitter',mp:14,dmg:[2800,3700],ch:3,banner:'SPLIT!',anim:'uppercut',desc:'One rising blow. Big rocks become small rocks.'},
+   {name:'Serious Headbutt',mp:18,dmg:[3600,4600],ch:6,banner:'SERIOUS HEADBUTT',anim:'ram',desc:'Forehead first. Deeply unfair.'},
+   {name:'Omni-Directional Punch',mp:22,dmg:[4200,5400],ch:9,banner:'EVERYWHERE',anim:'omni',desc:'Punches arriving from every direction at once.'},
   ]},
  genos:{key:'genos',name:'GENOS',full:'Genos \u2014 Demon Cyborg (S-Class)',css:'#e8a020',hp:430,mp:110,build:function(){return buildGenos();},
   moves:[
@@ -1375,8 +1398,8 @@ var CHAR = {
    {name:'Core Reroute',mp:10,heal:true,amt:[90,130],desc:'Reroute the core \u2014 self-repair and restore HP.'},
    {name:'Arms Mode',mp:20,dmg:[640,840],banner:'ARMS MODE',desc:'Swap to heavy combat arms. Maximum output.'},
    {name:'Incinerate: Maximum',mp:24,dmg:[760,980],ch:5,banner:'MAX OUTPUT',desc:'New core installed. New ceiling. Burn it all.'},
-   {name:'Rocket Arm',mp:22,dmg:[950,1250],ch:5,banner:'ROCKET ARM',desc:'Detach. Launch. Devastate. Retrieve. Reattach.'},
-   {name:'Blitz Shot',mp:16,dmg:[560,760],ch:8,banner:'BLITZ',desc:'The anti-Garou upgrade package.'},
+   {name:'Rocket Arm',mp:22,dmg:[950,1250],ch:5,banner:'ROCKET ARM',anim:'rocket',desc:'Detach. Launch. Devastate. Retrieve. Reattach.'},
+   {name:'Blitz Shot',mp:16,dmg:[560,760],ch:8,banner:'BLITZ',anim:'multibeam',desc:'The anti-Garou upgrade package.'},
   ]},
  mumen:{key:'mumen',name:'MUMEN RIDER',full:'Mumen Rider \u2014 Cyclist for Justice (C-Class)',css:'#3a9a4a',hp:650,mp:70,build:function(){return buildMumen();},
   moves:[
@@ -1413,16 +1436,16 @@ var CHAR = {
   ]},
  child:{key:'child',name:'CHILD EMPEROR',full:'Child Emperor \u2014 Boy Genius, S-Class Rank 5 (actually Wild Emperor)',css:'#48b878',hp:380,mp:130,build:function(){return buildChild();},
   moves:[
-   {name:'Gadget Jab',mp:0,dmg:[220,320],basic:true,desc:'A taser-glove from the backpack. Free.'},
-   {name:'Brave Giant Fist',mp:16,dmg:[480,660],banner:'BRAVE GIANT',desc:'The backpack unfolds into a mech fist.'},
+   {name:'Gadget Jab',mp:0,dmg:[220,320],basic:true,anim:'zap',desc:'A taser-glove from the backpack. Free.'},
+   {name:'Brave Giant Fist',mp:16,dmg:[480,660],banner:'BRAVE GIANT',anim:'bigfist',desc:'The backpack unfolds into a mech fist.'},
    {name:'Repair Drone',mp:10,heal:true,amt:[100,150],desc:'A drone patches him up mid-fight.'},
    {name:'Sensor Barrier',mp:8,shield:true,desc:'Predicts the hit before it\u2019s even thrown.'},
-   {name:'Okame-chan Strike',mp:22,dmg:[640,860],ch:11,banner:'OKAME-CHAN',desc:'The big robot. The REALLY big robot.'},
+   {name:'Okame-chan Strike',mp:22,dmg:[640,860],ch:11,banner:'OKAME-CHAN',anim:'bigfist',desc:'The big robot. The REALLY big robot.'},
   ]},
  suiryu:{key:'suiryu',name:'SUIRYU',full:'Suiryu \u2014 Void Fist Prodigy, Aspiring Hero',css:'#3a8ae0',hp:520,mp:120,build:function(){return buildSuiryu();},
   moves:[
    {name:'Void Fist',mp:0,dmg:[300,400],basic:true,desc:'Effortless genius striking. Free.'},
-   {name:'Serious Kick',mp:14,dmg:[560,740],banner:'SERIOUS KICK',desc:'Learned from watching HIM. One leg, full conviction.'},
+   {name:'Serious Kick',mp:14,dmg:[560,740],banner:'SERIOUS KICK',anim:'uppercut',desc:'Learned from watching HIM. One leg, full conviction.'},
    {name:'Void Phoenix Roaring Fire Kick',mp:18,dmg:[620,820],banner:'PHOENIX KICK',desc:'The Void Fist\u2019s signature rising blaze.'},
    {name:'Whirlwind Water Stream Kick',mp:16,dmg:[540,720],banner:'WHIRLWIND',desc:'A spinning flood of kicks.'},
    {name:'Void Sky Dragon Fist',mp:20,dmg:[680,900],banner:'SKY DRAGON',desc:'The style\u2019s highest form, thrown like it\u2019s nothing.'},
@@ -1441,18 +1464,18 @@ var CHAR = {
  fubuki:{key:'fubuki',name:'FUBUKI',full:'Fubuki \u2014 The Blizzard of Hell, B-Class Rank 1',css:'#2aa87a',hp:440,mp:140,build:function(){return buildFubuki();},
   moves:[
    {name:'Throwing Rocks',mp:0,dmg:[250,350],basic:true,desc:'Telekinetic gravel. Free, and surprisingly rude.'},
-   {name:'Spinning Whirlwind Attack',mp:14,dmg:[500,680],banner:'WHIRLWIND',desc:'A psychic cyclone that shreds the arena.'},
+   {name:'Spinning Whirlwind Attack',mp:14,dmg:[500,680],banner:'WHIRLWIND',anim:'vortex',desc:'A psychic cyclone that shreds the arena.'},
    {name:'Psychic Rock Maelstrom',mp:20,dmg:[660,880],banner:'MAELSTROM',desc:'Half the street, airborne and aimed.'},
-   {name:'Make You Wish You Died Dead',mp:26,dmg:[820,1080],banner:'WISH YOU DIED DEAD',desc:'Her signature threat, weaponized verbatim.'},
+   {name:'Make You Wish You Died Dead',mp:26,dmg:[820,1080],banner:'WISH YOU DIED DEAD',anim:'crush',desc:'Her signature threat, weaponized verbatim.'},
    {name:'Blizzard Group Attack',mp:22,dmg:[700,920],fx:'blizzard',banner:'BLIZZARD GROUP!!',desc:'The entire B-Class squad, in suits, at a full sprint.'},
   ]},
  mecha:{key:'mecha',name:'MECHA SAITAMA',full:'Mecha Saitama \u2014 The Mad Cyborg, reborn on the Saitama Training Regimen',css:'#e8c83a',hp:2800,mp:110,build:function(){return buildMechaS();},
   moves:[
-   {name:'Normal Rocket Punch',mp:0,dmg:[1020,1380],basic:true,banner:'OK. (ROBOTIC)',desc:'Just a normal punch. With thrusters.'},
-   {name:'Consecutive Rocket Punches',mp:14,dmg:[1860,2460],banner:'CONSECUTIVE (ROBOTIC)',desc:'A blur of ordinary fists, mass-produced.'},
+   {name:'Normal Rocket Punch',mp:0,dmg:[1020,1380],basic:true,banner:'OK. (ROBOTIC)',anim:'ok',desc:'Just a normal punch. With thrusters.'},
+   {name:'Consecutive Rocket Punches',mp:14,dmg:[1860,2460],banner:'CONSECUTIVE (ROBOTIC)',anim:'barrage',desc:'A blur of ordinary fists, mass-produced.'},
    {name:'Steel Sideways Jumps',mp:8,shield:true,desc:'Chassis afterimages. Blocks the next hit.'},
    {name:'Training Regimen',mp:10,heal:true,amt:[360,510],desc:'100 push-ups, 100 sit-ups, 100 squats, 10km \u2014 mid-battle.'},
-   {name:'SERIOUS LASER',mp:24,dmg:[2640,3450],ch:9,banner:'SERIOUS LASER',desc:'What he imagines a Serious Punch looks like.'},
+   {name:'SERIOUS LASER',mp:24,dmg:[2640,3450],ch:9,banner:'SERIOUS LASER',anim:'laser',desc:'What he imagines a Serious Punch looks like.'},
   ]},
 };
 var UNLOCK_AT = {1:'genos', 4:['mumen','fubuki'], 6:'bang', 7:'atomic', 8:'flash', 10:'child'}; // hero(es) join the patrol roster after clearing this chapter index
@@ -2143,54 +2166,252 @@ async function _doSeriousUlt(f){
   renderHud(); await sleep(800);
   await advanceTurn(key);
 }
+// ── signature VFX primitives ──
+function slashArc(pos,css,n,big){ var c=hexOf(css);
+  for(var i=0;i<n;i++){ (function(k){ setTimeout(function(){
+    var b=box(0.06,(big?2.6:2.0)+Math.random()*0.8,0.06,c,{em:c,emI:1,tr:true,op:0.95});
+    b.position.copy(pos); b.rotation.z=Math.random()*Math.PI; b.rotation.y=Math.random()*Math.PI;
+    addVfx(b,0.32,function(u){ b.material.opacity=0.95*(1-u); b.scale.x=b.scale.z=1-u*0.6; });
+    if(k%2===0) shockAt(pos,css);
+  }, k*75); })(i); }
+}
+function ghostTrail(mesh,css,dur){ var c=hexOf(css); var iv=setInterval(function(){
+    if(!mesh) return; var g=box(0.5,1.5,0.3,c,{em:c,emI:0.6,tr:true,op:0.35});
+    g.position.copy(mesh.position).setY(0.9);
+    addVfx(g,0.35,function(u){ g.material.opacity=0.35*(1-u); });
+  },45); setTimeout(function(){ clearInterval(iv); },dur);
+}
+function rockVolley(origin,css,n,big){ var c=hexOf(css);
+  for(var i=0;i<n;i++){ (function(k){ setTimeout(function(){
+    var r=new THREE.Mesh(new THREE.DodecahedronGeometry((big?0.2:0.13)+Math.random()*0.1,0), glowMat(0x8a8078,0.25));
+    r.position.set(origin.x+(Math.random()-0.5)*2.4, 0.1, origin.z+(Math.random()-0.5)*1.2);
+    scene.add(r);
+    tween(r.position,{y:1.5+Math.random()},240,'out',function(){
+      var e=ePos(); tween(r.position,{x:e.x+(Math.random()-0.5)*0.8,y:e.y+(Math.random()-0.5)*0.8,z:e.z},220,'in',function(){
+        scene.remove(r); shockAt(e,css); if(big&&k%3===0) blastAt(e,css,1.0);
+      });
+    });
+  }, k*85); })(i); }
+}
+function projectileTo(from,to,css,m,dur,cb){ m.position.copy(from); scene.add(m);
+  var iv=setInterval(function(){ var t=box(0.12,0.12,0.12,hexOf(css),{em:hexOf(css),emI:0.8,tr:true,op:0.5});
+    t.position.copy(m.position); addVfx(t,0.3,function(u){ t.material.opacity=0.5*(1-u); }); },40);
+  tween(m.position,{x:to.x,y:to.y,z:to.z},dur,'in',function(){ clearInterval(iv); scene.remove(m); if(cb) cb(); });
+}
+function columnAt(pos,css,h){ var c=hexOf(css);
+  var col=cyl(0.45,0.85,h||4,c,12,{em:c,emI:0.9,tr:true,op:0.8}); col.position.set(pos.x,(h||4)/2,pos.z);
+  addVfx(col,0.5,function(u){ col.material.opacity=0.8*(1-u); col.scale.x=col.scale.z=1+u*0.7; });
+}
+function ringConverge(pos,css){ var c=hexOf(css);
+  for(var i=0;i<3;i++){ (function(k){ setTimeout(function(){
+    var r=torus(2.4,0.06,c,{em:c,emI:0.9,tr:true,op:0.85}); r.position.copy(pos); r.rotation.x=Math.PI/2;
+    addVfx(r,0.45,function(u){ var s=1-u*0.92; r.scale.set(s,s,s); r.material.opacity=0.85*(1-u*0.4); });
+  },k*130); })(i); }
+}
+function zapAt(pos,css){ var c=hexOf(css);
+  for(var i=0;i<7;i++){ var z=box(0.04,0.5+Math.random()*0.5,0.04,c,{em:c,emI:1,tr:true,op:0.95});
+    z.position.set(pos.x+(Math.random()-0.5)*1.2,pos.y+(Math.random()-0.5)*1.4,pos.z+(Math.random()-0.5)*0.6);
+    z.rotation.z=(Math.random()-0.5)*1.6; z.rotation.x=(Math.random()-0.5)*0.8;
+    addVfx(z,0.28,function(u){ z.material.opacity=0.95*(1-u); });
+  }
+}
+function dropFist(pos,css,s,cb){ var c=hexOf(css);
+  var fist=box(0.9*s,0.7*s,0.9*s,c,{em:c,emI:0.5}); fist.position.set(pos.x,6,pos.z); scene.add(fist);
+  tween(fist.position,{y:0.7},200,'in',function(){
+    blastAt(pos,css,1.4*s); shockAt(pos,css); shakeArena(500*s,0.5*s);
+    setTimeout(function(){ scene.remove(fist); },250); if(cb) cb();
+  });
+}
+function kickShocks(pos,css,n){ var c=hexOf(css);
+  for(var i=0;i<n;i++){ (function(k){ setTimeout(function(){
+    var f=cone(0.22,0.85,c,6); f.material=glowMat(c,0.85);
+    f.position.set(pos.x+(Math.random()-0.5)*1.1,pos.y+(Math.random()-0.5)*1.1,pos.z+0.2);
+    f.rotation.z=Math.random()*Math.PI*2;
+    addVfx(f,0.3,function(u){ f.material.opacity=0.85*(1-u); f.scale.setScalar(1+u); });
+    if(k%2) shockAt(pos,css);
+  },k*70); })(i); }
+}
+function vortexAt(pos,css){ var c=hexOf(css);
+  for(var i=0;i<3;i++){ (function(k){
+    var r=torus(0.9+k*0.5,0.06,c,{em:c,emI:0.9,tr:true,op:0.8}); r.position.set(pos.x,0.3,pos.z); r.rotation.x=Math.PI/2;
+    addVfx(r,0.8,function(u){ r.position.y=0.3+u*2.6; r.rotation.z+=0.25; r.material.opacity=0.8*(1-u); });
+  })(i); }
+}
+function popEnemyUp(){ if(!spiritMesh||spiritMesh.userData.busy) return; spiritMesh.userData.busy=true;
+  var hy=spiritMesh.userData.home?spiritMesh.userData.home.y:spiritMesh.position.y;
+  tween(spiritMesh.position,{y:hy+0.9},180,'out',function(){
+    tween(spiritMesh.position,{y:hy},260,'in',function(){ spiritMesh.userData.busy=false; }); });
+}
+var HERO_ANIM={saitama:'punch',genos:'beam',mumen:'ride',bang:'flow',atomic:'slash',flash:'dash',child:'zap',suiryu:'kicks',sneck:'snake',fubuki:'rocks',mecha:'punch'};
 function animActor(f,mv){
   var mesh=f.mesh; if(!mesh) return;
   var o=mesh.position.clone().setY(1.2);
-  var css=f.def.css;
+  var css=f.def.css, c=hexOf(css);
   if(mv.shield){
     castPose(mesh,500);
-    var sh=new THREE.Mesh(new THREE.SphereGeometry(1.0,14,12),glowMat(hexOf(css),0.3));
+    var sh=new THREE.Mesh(new THREE.SphereGeometry(1.0,14,12),glowMat(c,0.3));
     sh.position.copy(mesh.position).setY(1); scene.add(sh);
     addVfx(sh,0.9,function(u){ sh.material.opacity=0.3*(1-u*0.5); sh.scale.setScalar(1+u*0.2); });
     return;
   }
   if(mv.heal||mv.pep){ castPose(mesh,550); healPose(mesh); auraBurst(o,css,5); return; }
   var big=(mv.mp||0)>=14;
-  if(f.key==='saitama'){
+  var style=mv.anim||HERO_ANIM[f.key]||'flow';
+  var e=ePos();
+  function showBanner(col){ if(mv.banner) banner(mv.banner,col||css); }
+  switch(style){
+   case 'ok': // one clean, bored punch — huge number, tiny ceremony
+    lunge(mesh,380);
+    setTimeout(function(){ showBanner('#f0d820'); shockAt(e,css); blastAt(e,css,1.0); flashMesh(spiritMesh,0xffffff); },200);
+    break;
+   case 'barrage': // fists from everywhere
+    lunge(mesh,460); ghostTrail(mesh,css,420);
+    setTimeout(function(){ showBanner('#f0d820');
+      for(var i=0;i<9;i++){ (function(k){ setTimeout(function(){
+        var p=e.clone(); p.x+=(Math.random()-0.5)*1.4; p.y+=(Math.random()-0.5)*1.4;
+        shockAt(p,css); blastAt(p,css,0.7); },k*60); })(i); }
+      shakeArena(650,0.6); flashMesh(spiritMesh,0xffffff); },230);
+    break;
+   case 'flip': // the whole battlefield goes up
     lunge(mesh,460);
-    setTimeout(function(){
-      if(mv.banner) banner(mv.banner,'#f0d820');
-      blastAt(ePos(),'#f0d820', big?2.3:1.6); shockAt(ePos(),'#f0d820');
-      shakeArena(big?850:420, big?0.85:0.5);
-      if(big) flash('rgba(240,216,32,.35)');
-    },230);
-    return;
-  }
-  if(f.key==='genos'){
+    setTimeout(function(){ showBanner('#f0d820');
+      var g=torus(0.4,0.08,c,{em:c,emI:0.9,tr:true,op:0.9}); g.position.set(e.x,0.1,e.z); g.rotation.x=Math.PI/2;
+      addVfx(g,0.6,function(u){ g.scale.setScalar(1+u*9); g.material.opacity=0.9*(1-u); });
+      rockVolley(mesh.position,css,6,false); popEnemyUp();
+      shakeArena(900,0.9); flash('rgba(240,216,32,.3)'); },250);
+    break;
+   case 'uppercut': // rising blow — split things in half
+    lunge(mesh,420);
+    setTimeout(function(){ showBanner('#f0d820');
+      columnAt(e,css,5); popEnemyUp(); shockAt(e,css); blastAt(e,css,big?2:1.4);
+      shakeArena(700,0.7); flashMesh(spiritMesh,0xffffff); },230);
+    break;
+   case 'ram': // forehead first
+    lunge(mesh,300);
+    setTimeout(function(){ showBanner('#f0d820');
+      blastAt(e,css,2.6); shockAt(e,css); shockAt(e,css);
+      shakeArena(950,1.0); flash('rgba(240,216,32,.35)'); flashMesh(spiritMesh,0xffffff); },170);
+    break;
+   case 'omni': // punches arrive from every direction at once
+    castPose(mesh,500);
+    setTimeout(function(){ showBanner('#f0d820');
+      for(var i=0;i<8;i++){ (function(k){ setTimeout(function(){
+        var a=k/8*Math.PI*2; var p=e.clone(); p.x+=Math.cos(a)*1.3; p.y+=Math.sin(a)*1.3;
+        var b=box(0.5,0.4,0.5,c,{em:c,emI:0.8}); b.position.copy(p); scene.add(b);
+        tween(b.position,{x:e.x,y:e.y,z:e.z},110,'in',function(){ scene.remove(b); shockAt(e,css); });
+      },k*70); })(i); }
+      setTimeout(function(){ blastAt(e,css,2.4); shakeArena(800,0.8); flashMesh(spiritMesh,0xffffff); },620); },260);
+    break;
+   case 'mega': case 'mega2': // the Serious Series
+    castPose(mesh,600); auraBurst(o,css,8);
+    setTimeout(function(){ lunge(mesh,360); },380);
+    setTimeout(function(){ showBanner('#f0d820');
+      beamAt(o,e,'#f0d820',style==='mega2'?0.55:0.4); blastAt(e,'#f0d820',style==='mega2'?3.6:2.8);
+      columnAt(e,'#f0d820',style==='mega2'?7:5); shockAt(e,'#f0d820'); shockAt(e,'#f0d820');
+      shakeArena(style==='mega2'?1400:1000, style==='mega2'?1.2:0.95);
+      flash(style==='mega2'?'rgba(255,255,255,.7)':'rgba(240,216,32,.45)');
+      flashMesh(spiritMesh,0xffffff); },640);
+    break;
+   case 'beam': // Genos incineration
     castPose(mesh, big?750:480);
-    setTimeout(function(){
-      if(mv.banner) banner(mv.banner,css);
-      beamAt(o,ePos(),'#ff7a1a',big?0.3:0.16); blastAt(ePos(),'#ff7a1a',big?2:1.2);
-      if(big){ shakeArena(600,0.6); flash('rgba(255,122,26,.3)'); }
-    }, big?300:180);
-    return;
+    setTimeout(function(){ showBanner();
+      beamAt(o,e,'#ff7a1a',big?0.3:0.16); blastAt(e,'#ff7a1a',big?2:1.2); flashMesh(spiritMesh,0xff7a1a);
+      if(big){ shakeArena(600,0.6); flash('rgba(255,122,26,.3)'); } }, big?300:180);
+    break;
+   case 'multibeam': // Blitz Shot — strafing bursts
+    castPose(mesh,520); ghostTrail(mesh,css,450);
+    setTimeout(function(){ showBanner();
+      for(var i=0;i<4;i++){ (function(k){ setTimeout(function(){
+        var oo=o.clone(); oo.x+=(k-1.5)*0.5;
+        beamAt(oo,e,'#ff7a1a',0.12); shockAt(e,css); },k*110); })(i); }
+      setTimeout(function(){ blastAt(e,'#ff7a1a',1.6); flashMesh(spiritMesh,0xff7a1a); },480); },240);
+    break;
+   case 'rocket': // the arm detaches, flies, detonates
+    castPose(mesh,450);
+    setTimeout(function(){ showBanner();
+      var arm=cyl(0.11,0.1,0.7,0x9098a0); arm.rotation.x=Math.PI/2;
+      projectileTo(o,e,'#ff7a1a',arm,340,function(){
+        blastAt(e,'#ff7a1a',2.2); shockAt(e,css); columnAt(e,'#ff7a1a',3.4);
+        shakeArena(750,0.7); flash('rgba(255,122,26,.35)'); flashMesh(spiritMesh,0xff7a1a); }); },260);
+    break;
+   case 'ride': // Mumen: full-speed bicycle conviction
+    lunge(mesh,520); ghostTrail(mesh,css,420);
+    setTimeout(function(){ showBanner(); blastAt(e,css,0.9); shockAt(e,css); },260);
+    break;
+   case 'flow': // Bang: water stream, rock smashing
+    lunge(mesh, big?560:460);
+    setTimeout(function(){ showBanner();
+      for(var i=0;i<(big?6:3);i++){ (function(k){ setTimeout(function(){
+        shockAt(e,css);
+        if(big){ var p=mesh.position.clone().lerp(e,(k+1)/6).setY(0.1); shockAt(p,css); } },k*85); })(i); }
+      blastAt(e,css, big?2:1.2);
+      if(big){ shakeArena(650,0.6); vortexAt(e,css); } }, 240);
+    break;
+   case 'slash': // Atomic Samurai: cuts you never saw
+    lunge(mesh,340); ghostTrail(mesh,css,300);
+    setTimeout(function(){ showBanner();
+      slashArc(e,'#e8e6ee', big?7:4, big);
+      setTimeout(function(){ blastAt(e,css,big?1.8:1.1); flashMesh(spiritMesh,0xffffff); if(big) shakeArena(550,0.5); }, big?520:300); },200);
+    break;
+   case 'dash': // Flashy Flash: already behind you
+    ghostTrail(mesh,css,650);
+    var home=mesh.position.clone(); mesh.userData.busy=true;
+    tween(mesh.position,{x:e.x*0.3,z:e.z+1.1},170,'in',function(){
+      showBanner(); slashArc(e,'#e8e6ee',big?6:3,big); flashMesh(spiritMesh,0xffffff);
+      setTimeout(function(){ tween(mesh.position,{x:home.x,y:home.y,z:home.z},200,'out',function(){ mesh.userData.busy=false; }); },260);
+      if(big){ shakeArena(500,0.45); blastAt(e,css,1.4); } });
+    break;
+   case 'zap': // Child Emperor gadgets
+    castPose(mesh,420);
+    setTimeout(function(){ showBanner(); zapAt(e,'#48e8a8'); shockAt(e,css); if(big) blastAt(e,css,1.2); },220);
+    break;
+   case 'bigfist': // the backpack unfolds
+    castPose(mesh,500);
+    setTimeout(function(){ showBanner(); dropFist(e,css, big?1.6:1.1); flashMesh(spiritMesh,0xffffff); },300);
+    break;
+   case 'kicks': // Suiryu: a flood of kicks
+    lunge(mesh,400); ghostTrail(mesh,css,360);
+    setTimeout(function(){ showBanner(); kickShocks(e,css,big?7:4);
+      setTimeout(function(){ blastAt(e,css,big?1.7:1.1); if(big) shakeArena(500,0.5); }, big?500:280); },210);
+    break;
+   case 'snake': // Sneck: serpentine angles
+    mesh.userData.busy=true;
+    var h2=mesh.position.clone();
+    tween(mesh.position,{x:h2.x+0.7,z:h2.z-0.8},160,'out',function(){
+      tween(mesh.position,{x:h2.x-0.5,z:h2.z-1.6},160,'in',function(){
+        showBanner(); shockAt(e,css); blastAt(e,css,big?1.4:0.9);
+        var fang=cone(0.12,0.5,0x8a5ac8,4); fang.material=glowMat(0x8a5ac8,0.9); fang.position.copy(e); fang.rotation.x=Math.PI;
+        addVfx(fang,0.3,function(u){ fang.material.opacity=0.9*(1-u); fang.scale.setScalar(1+u); });
+        tween(mesh.position,{x:h2.x,y:h2.y,z:h2.z},240,'out',function(){ mesh.userData.busy=false; }); }); });
+    break;
+   case 'rocks': // Fubuki: telekinetic debris
+    castPose(mesh,520);
+    setTimeout(function(){ showBanner(); rockVolley(mesh.position,css,big?9:5,big);
+      if(big){ setTimeout(function(){ blastAt(e,css,1.8); shakeArena(550,0.5); },700); } },240);
+    break;
+   case 'vortex': // psychic whirlwind
+    castPose(mesh,520);
+    setTimeout(function(){ showBanner(); vortexAt(e,css); shockAt(e,css);
+      setTimeout(function(){ blastAt(e,css,1.5); },420); },240);
+    break;
+   case 'crush': // make you wish you died dead
+    castPose(mesh,650); flash('rgba(42,168,122,.25)');
+    setTimeout(function(){ showBanner(); ringConverge(e,css); popEnemyUp();
+      setTimeout(function(){ blastAt(e,css,2.2); shakeArena(750,0.7); flashMesh(spiritMesh,0x2aa87a); },430); },300);
+    break;
+   case 'laser': // Mecha Saitama's idea of a Serious Punch
+    castPose(mesh,650); auraBurst(o,'#3ae0ff',6);
+    setTimeout(function(){ showBanner();
+      beamAt(o,e,'#3ae0ff',0.45); columnAt(e,'#3ae0ff',5); blastAt(e,'#3ae0ff',2.6);
+      shakeArena(900,0.85); flash('rgba(58,224,255,.4)'); flashMesh(spiritMesh,0x3ae0ff); },420);
+    break;
+   default: // punch (Saitama/Mecha basic style)
+    lunge(mesh,460);
+    setTimeout(function(){ showBanner('#f0d820');
+      blastAt(e,'#f0d820', big?2.3:1.6); shockAt(e,'#f0d820');
+      shakeArena(big?850:420, big?0.85:0.5);
+      if(big) flash('rgba(240,216,32,.35)'); flashMesh(spiritMesh,0xffffff); },230);
   }
-  if(f.key==='mumen'){
-    lunge(mesh,520);
-    setTimeout(function(){
-      if(mv.banner) banner(mv.banner,css);
-      blastAt(ePos(),css,0.9); shockAt(ePos(),css);
-    },260);
-    return;
-  }
-  // bang — flowing strikes
-  lunge(mesh, big?560:460);
-  setTimeout(function(){
-    if(mv.banner) banner(mv.banner,css);
-    for(var i=0;i<(big?5:3);i++){ (function(kk){ setTimeout(function(){ shockAt(ePos(),css); },kk*90); })(i); }
-    blastAt(ePos(),css, big?1.8:1.2);
-    if(big) shakeArena(550,0.55);
-  }, 240);
 }
 function animSerious(f){
   var mesh=f.mesh; if(!mesh) return;
@@ -2738,6 +2959,116 @@ function beginQuestBattle(q){
   showScreen('battle-screen');
   hideDeck(false); renderHud(); renderDeck();
   setMsg(s.name+' crashes the supermarket!');
+}
+// ── HERO ARCADE — explore-mode mini games ──
+var _mgT=[]; // pending timers
+function _mgTimer(fn,ms){ var t=setTimeout(fn,ms); _mgT.push(t); return t; }
+function _mgInt(fn,ms){ var t=setInterval(fn,ms); _mgT.push(t); return t; }
+function mgClose(){ _mgT.forEach(function(t){ clearTimeout(t); clearInterval(t); }); _mgT=[];
+  $('mg').classList.remove('show'); }
+function mgCard(html){ $('mgCard').innerHTML=html; $('mg').classList.add('show'); }
+function mgFinish(xp,title,flavor){
+  _mgT.forEach(function(t){ clearTimeout(t); clearInterval(t); }); _mgT=[];
+  var ups=gainXp(xp);
+  mgCard('<h2>'+title+'</h2><div class="sub">'+flavor+'</div>'
+    +'<div class="mgScore" style="color:#12a894">+'+xp+' XP'+(ups?' \u2014 \u2b06 LEVEL UP! Now Lv '+META.level:'')+'</div>'
+    +'<button class="mgBtn" onclick="openArcade()">PLAY ANOTHER \u25b6</button>'
+    +'<button class="mgBtn alt" onclick="mgClose()">BACK TO PATROL</button>');
+}
+function openArcade(){
+  mgCard('<h2>\ud83d\udd79 HERO ARCADE</h2>'
+    +'<div class="sub">Association-approved training cabinets. Scores pay out in XP.</div>'
+    +'<button class="mgBtn" onclick="mgPunch()">\ud83e\udd4a PUNCH MACHINE<br><span style="font-size:12px;letter-spacing:1px;">stop the power bar in the red zone</span></button>'
+    +'<button class="mgBtn" onclick="mgMarket()">\ud83e\udd6c SUPERMARKET SCRAMBLE<br><span style="font-size:12px;letter-spacing:1px;">tap bargains, avoid monsters \u2014 20 seconds</span></button>'
+    +'<button class="mgBtn" onclick="mgReflex()">\u26a1 SIDEWAYS JUMPS<br><span style="font-size:12px;letter-spacing:1px;">tap the instant it flashes \u2014 5 rounds</span></button>'
+    +'<button class="mgBtn alt" onclick="mgClose()">CLOSE</button>');
+}
+// 1) PUNCH MACHINE — oscillating power bar, 3 swings
+function mgPunch(){
+  var swing=0, total=0, v=0, dir=1, speed=1.9;
+  mgCard('<h2>\ud83e\udd4a PUNCH MACHINE</h2>'
+    +'<div class="sub">The hero exam classic. Stop the bar as deep in the red as you can. Three swings.</div>'
+    +'<div id="mgBar"><div id="mgFill"></div><div id="mgZone"></div></div>'
+    +'<div class="mgScore" id="mgS">SWING 1 / 3</div>'
+    +'<button class="mgBtn alt" id="mgStop">PUNCH!!</button>'
+    +'<button class="mgBtn" onclick="mgClose()">WALK AWAY</button>');
+  var tick=_mgInt(function(){ v+=dir*speed; if(v>=100){v=100;dir=-1;} if(v<=0){v=0;dir=1;} $('mgFill').style.width=v+'%'; },12);
+  $('mgStop').onclick=function(){
+    total+=v; swing++;
+    speed+=0.9; // each swing gets faster
+    if(swing>=3){
+      clearInterval(tick);
+      var avg=Math.round(total/3), xp=Math.max(20,Math.round(avg*1.3));
+      var fl = avg>=95 ? '\u201cIt\u2019s as if a God resides in that body.\u201d \u2014 the examiner, again'
+             : avg>=80 ? 'The machine files a complaint. S-Class output.'
+             : avg>=55 ? 'Solid A-Class form. The machine survives, barely.'
+             : 'The machine pats you on the head. Keep training.';
+      mgFinish(xp,'RESULT: '+avg+' PWR',fl);
+    } else { $('mgS').textContent='SWING '+(swing+1)+' / 3 \u2014 last: '+Math.round(v); }
+  };
+}
+// 2) SUPERMARKET SCRAMBLE — whack-a-bargain grid, 20s
+function mgMarket(){
+  var score=0, left=20;
+  var cells='';
+  for(var i=0;i<9;i++) cells+='<button data-i="'+i+'"></button>';
+  mgCard('<h2>\ud83e\udd6c SUPERMARKET SCRAMBLE</h2>'
+    +'<div class="sub">Sale day. \ud83e\udd6c +1 &nbsp; \ud83e\udd5a +3 &nbsp; \ud83d\udc79 \u22122. Twenty seconds. Saitama is watching.</div>'
+    +'<div id="mgGrid">'+cells+'</div>'
+    +'<div class="mgScore"><span id="mgS">0</span> pts &nbsp;\u00b7&nbsp; <span id="mgT">20</span>s</div>'
+    +'<button class="mgBtn alt" onclick="mgClose()">LEAVE THE STORE</button>');
+  var grid=$('mgGrid').children;
+  function popItem(){
+    var i=Math.floor(Math.random()*9), b=grid[i];
+    if(b.textContent) return;
+    var r=Math.random(); b.textContent = r<0.55?'\ud83e\udd6c': r<0.72?'\ud83e\udd5a':'\ud83d\udc79';
+    _mgTimer(function(){ b.textContent=''; }, 820);
+  }
+  for(var i=0;i<9;i++){ grid[i].onclick=function(){
+    if(!this.textContent) return;
+    if(this.textContent==='\ud83e\udd6c') score+=1;
+    else if(this.textContent==='\ud83e\udd5a') score+=3;
+    else score-=2;
+    this.textContent=''; $('mgS').textContent=score;
+  }; }
+  _mgInt(popItem, 520);
+  var cd=_mgInt(function(){ left--; $('mgT').textContent=left;
+    if(left<=0){ clearInterval(cd);
+      var xp=Math.max(20, 20+score*5);
+      var fl = score>=22 ? 'Every bargain secured. The store manager weeps with gratitude.'
+             : score>=12 ? 'A respectable haul. Saitama nods once.'
+             : 'The monsters got the good cabbage. Unforgivable.';
+      mgFinish(xp,'HAUL: '+score+' PTS',fl); } },1000);
+}
+// 3) SIDEWAYS JUMPS — reaction duel, 5 rounds
+function mgReflex(){
+  var round=0, times=[], armed=false, t0=0;
+  mgCard('<h2>\u26a1 SIDEWAYS JUMPS</h2>'
+    +'<div class="sub">Genos is timing you. Tap the panel the INSTANT it flashes PUNCH!! Tap early and he logs a fault (+800ms).</div>'
+    +'<div id="mgFlash">WAIT FOR IT...</div>'
+    +'<div class="mgScore" id="mgS">ROUND 1 / 5</div>'
+    +'<button class="mgBtn alt" onclick="mgClose()">STAND DOWN</button>');
+  var fl=$('mgFlash');
+  function arm(){
+    fl.classList.remove('go'); fl.textContent='WAIT FOR IT...'; armed=false;
+    _mgTimer(function(){ if(!$('mg').classList.contains('show')) return;
+      fl.classList.add('go'); fl.textContent='PUNCH!!'; armed=true; t0=Date.now(); }, 900+Math.random()*2100);
+  }
+  fl.onclick=function(){
+    if(armed){ var ms=Date.now()-t0; times.push(ms); armed=false; }
+    else { times.push(800); fl.textContent='TOO EARLY. FAULT.'; }
+    round++;
+    if(round>=5){
+      var avg=Math.round(times.reduce(function(a,b){return a+b;},0)/times.length);
+      var xp = avg<=210?150 : avg<=300?100 : avg<=450?60 : 30;
+      var fl2 = avg<=210 ? 'Genos: \u201cReaction speed exceeds my sensors. ...Recorded, reluctantly.\u201d'
+              : avg<=300 ? 'Genos: \u201cS-Class threshold. Acceptable.\u201d'
+              : avg<=450 ? 'Genos: \u201cA-Class. The regimen will fix this.\u201d'
+              : 'Genos: \u201c...Were you asleep, like Teacher?\u201d';
+      mgFinish(xp,'AVG: '+avg+'ms',fl2);
+    } else { $('mgS').textContent='ROUND '+(round+1)+' / 5 \u2014 last: '+times[times.length-1]+'ms'; arm(); }
+  };
+  arm();
 }
 var EX = {district:0, steps:0, danger:0};
 var JOY={x:0,y:0,active:false};
