@@ -139,6 +139,8 @@ button{font-family:inherit;cursor:pointer;border:none;}
   border:3px solid var(--ink,#14131a);background:#dcd6c8;margin:12px 0;user-select:none;}
 #mgFlash.go{background:#d3202a;color:#fff;}
 .mgScore{font-size:20px;text-align:center;margin:6px 0;}
+#vignette{position:fixed;inset:0;pointer-events:none;z-index:5;
+  background:radial-gradient(ellipse at center, transparent 52%, rgba(8,6,14,.34) 100%);}
 </style>
 </head>
 <body>
@@ -237,6 +239,7 @@ button{font-family:inherit;cursor:pointer;border:none;}
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<div id="vignette"></div>
 <div id="mg"><div id="mgCard"></div></div>
 <script>
 'use strict';
@@ -257,6 +260,10 @@ function initThree(){
   renderer = new THREE.WebGLRenderer({canvas:canvas, antialias:true});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  if(THREE.ACESFilmicToneMapping!==undefined){ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; }
+  if(THREE.sRGBEncoding!==undefined) renderer.outputEncoding = THREE.sRGBEncoding;
   camera = new THREE.PerspectiveCamera(55, window.innerWidth/window.innerHeight, 0.1, 400);
   clock = new THREE.Clock();
   window.addEventListener('resize', function(){
@@ -298,8 +305,19 @@ function clearScene(){
   if(typeof B!=='undefined'&&B&&B.party) B.party.forEach(function(f){ f.mesh=null; });
   scene = new THREE.Scene();
 }
-function setCam(px,py,pz,lx,ly,lz){ camBase.pos.set(px,py,pz); camBase.look.set(lx,ly,lz); camera.position.copy(camBase.pos); camera.lookAt(camBase.look); }
-function mat(c,o){ o=o||{}; return new THREE.MeshLambertMaterial({color:c, emissive:o.em!==undefined?o.em:0, emissiveIntensity:o.emI!==undefined?o.emI:1, transparent:!!o.tr, opacity:o.op!==undefined?o.op:1, side:o.ds?THREE.DoubleSide:THREE.FrontSide}); }
+function shadowify(){ try{ scene.traverse(function(o){
+  if(o.isMesh && !o.userData._noShadow){
+    var op=(o.material&&o.material.opacity!==undefined)?o.material.opacity:1;
+    var basic=o.material&&o.material.isMeshBasicMaterial;
+    if(!basic && op>0.6){ o.castShadow=true; o.receiveShadow=true; }
+  } }); }catch(e){} }
+function setCam(px,py,pz,lx,ly,lz){ camBase.pos.set(px,py,pz); camBase.look.set(lx,ly,lz); camera.position.copy(camBase.pos); camera.lookAt(camBase.look);
+  shadowify(); setTimeout(shadowify,60); }
+function mat(c,o){ o=o||{};
+  var m=new THREE.MeshStandardMaterial({color:c, emissive:o.em!==undefined?o.em:0, emissiveIntensity:o.emI!==undefined?o.emI:1,
+    transparent:!!o.tr, opacity:o.op!==undefined?o.op:1, side:o.ds?THREE.DoubleSide:THREE.FrontSide,
+    roughness:o.rough!==undefined?o.rough:0.62, metalness:o.metal!==undefined?o.metal:0.18});
+  return m; }
 function glowMat(c,op){ return new THREE.MeshBasicMaterial({color:c, transparent:true, opacity:op!==undefined?op:0.9, side:THREE.DoubleSide, depthWrite:false}); }
 function box(w,h,d,c,o){ return new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat(c,o)); }
 function cyl(rt,rb,h,c,s,o){ return new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,s||10), mat(c,o)); }
@@ -307,11 +325,56 @@ function sph(r,c,o){ return new THREE.Mesh(new THREE.SphereGeometry(r,12,10), ma
 function cone(r,h,c,s,o){ return new THREE.Mesh(new THREE.ConeGeometry(r,h,s||10), mat(c,o)); }
 function torus(r,t,c,o){ return new THREE.Mesh(new THREE.TorusGeometry(r,t,8,24), mat(c,o)); }
 function baseLights(amb,dirI){
-  scene.add(new THREE.AmbientLight(0x9090a8, amb!==undefined?amb:0.6));
-  var d = new THREE.DirectionalLight(0xffffff, dirI!==undefined?dirI:0.8); d.position.set(5,10,7); scene.add(d);
-  scene.add(new THREE.HemisphereLight(0x445577, 0x221822, 0.5));
+  scene.add(new THREE.AmbientLight(0x9090a8, (amb!==undefined?amb:0.6)*0.7));
+  // key light — warm, casts soft shadows
+  var d = new THREE.DirectionalLight(0xfff2e0, (dirI!==undefined?dirI:0.8)*1.05); d.position.set(6,12,7);
+  d.castShadow=true; d.shadow.mapSize.width=1024; d.shadow.mapSize.height=1024;
+  d.shadow.camera.left=-14; d.shadow.camera.right=14; d.shadow.camera.top=14; d.shadow.camera.bottom=-14;
+  d.shadow.camera.near=1; d.shadow.camera.far=40; d.shadow.bias=-0.002; d.shadow.radius=3;
+  scene.add(d);
+  // cool rim light from behind for silhouette pop
+  var rim = new THREE.DirectionalLight(0x7a8ae0, 0.45); rim.position.set(-6,7,-9); scene.add(rim);
+  scene.add(new THREE.HemisphereLight(0x556699, 0x241a26, 0.55));
+  ambientDust();
 }
-function groundPlane(c,s){ var g=new THREE.Mesh(new THREE.PlaneGeometry(s||120,s||120), mat(c)); g.rotation.x=-Math.PI/2; return g; }
+var _dustGeo=null;
+function ambientDust(){ // drifting motes catch the light
+  var n=140, pos=new Float32Array(n*3);
+  for(var i=0;i<n;i++){ pos[i*3]=(Math.random()-0.5)*30; pos[i*3+1]=Math.random()*9; pos[i*3+2]=(Math.random()-0.5)*30; }
+  var g=new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  var p=new THREE.Points(g, new THREE.PointsMaterial({color:0xbfc4de, size:0.055, transparent:true, opacity:0.55, depthWrite:false}));
+  scene.add(p);
+  animMixers.push({update:function(dt){ p.rotation.y+=dt*0.02;
+    var a=g.attributes.position.array;
+    for(var i=0;i<n;i++){ a[i*3+1]+=dt*0.12; if(a[i*3+1]>9) a[i*3+1]=0; }
+    g.attributes.position.needsUpdate=true; }});
+}
+var _groundTexCache={};
+function groundTex(cHex){
+  if(_groundTexCache[cHex]) return _groundTexCache[cHex];
+  var cv=document.createElement('canvas'); cv.width=cv.height=256; var x=cv.getContext('2d');
+  var col='#'+('000000'+cHex.toString(16)).slice(-6);
+  x.fillStyle=col; x.fillRect(0,0,256,256);
+  // asphalt speckle
+  for(var i=0;i<900;i++){ var v=Math.random();
+    x.fillStyle='rgba('+(v>0.5?'255,255,255':'0,0,0')+','+(0.03+Math.random()*0.05)+')';
+    x.fillRect(Math.random()*256, Math.random()*256, 1.5, 1.5); }
+  // faint panel grid
+  x.strokeStyle='rgba(255,255,255,0.05)'; x.lineWidth=2;
+  for(var i=0;i<=4;i++){ x.beginPath(); x.moveTo(i*64,0); x.lineTo(i*64,256); x.stroke();
+    x.beginPath(); x.moveTo(0,i*64); x.lineTo(256,i*64); x.stroke(); }
+  // cracks
+  x.strokeStyle='rgba(0,0,0,0.16)'; x.lineWidth=1;
+  for(var i=0;i<7;i++){ x.beginPath(); var px=Math.random()*256, py=Math.random()*256; x.moveTo(px,py);
+    for(var j=0;j<5;j++){ px+=(Math.random()-0.5)*60; py+=(Math.random()-0.5)*60; x.lineTo(px,py); } x.stroke(); }
+  var t=new THREE.CanvasTexture(cv); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(8,8);
+  _groundTexCache[cHex]=t; return t;
+}
+function groundPlane(c,s){
+  var m=new THREE.MeshStandardMaterial({color:0xffffff, map:groundTex(c), roughness:0.94, metalness:0.04});
+  var g=new THREE.Mesh(new THREE.PlaneGeometry(s||120,s||120), m);
+  g.rotation.x=-Math.PI/2; g.receiveShadow=true; return g;
+}
 function addVfx(mesh, life, upd){ scene.add(mesh); var t=0; vfxObjects.push({mesh:mesh, update:function(dt){ t+=dt; if(upd) upd(t/life, dt); return t<life; }}); }
 function tween(obj, to, dur, ease, done){
   var from={}; for(var k in to) from[k]=obj[k]; var t=0;
@@ -1382,23 +1445,23 @@ var CHAR = {
   ult:{name:'SERIOUS PUNCH: SQUARED',dmg:[18000,24000],desc:'Two Serious Punches, colliding as one. The sky peels open.'},
   moves:[
    {name:'Normal Punch',mp:0,dmg:[1250,1750],basic:true,banner:'OK.',anim:'ok',desc:'Just a normal punch.'},
-   {name:'Serious Punch',mp:20,dmg:[6000,8000],banner:'SERIOUS PUNCH',anim:'mega',desc:'The Serious Series. Weather patterns will be affected.'},
-   {name:'Super Serious Punch',mp:30,dmg:[9000,12000],banner:'SUPER SERIOUS',anim:'mega2',desc:'Beyond serious. The atmosphere files a complaint.'},
+   {name:'Serious Punch',mp:20,dmg:[6000,8000],st:{k:'stun',ch:0.4,t:1},banner:'SERIOUS PUNCH',anim:'mega',desc:'The Serious Series. Weather patterns will be affected.'},
+   {name:'Super Serious Punch',mp:30,st:{k:'stun',ch:0.55,t:1},dmg:[9000,12000],banner:'SUPER SERIOUS',anim:'mega2',desc:'Beyond serious. The atmosphere files a complaint.'},
    {name:'Consecutive Normal Punches',mp:12,dmg:[2350,3250],banner:'CONSECUTIVE',anim:'barrage',desc:'A blur of ordinary fists.'},
    {name:'Serious Sideways Jumps',mp:8,shield:true,desc:'Untouchable afterimages. Blocks the next hit.'},
    {name:'Table Flip',mp:16,dmg:[3200,4200],banner:'TABLE FLIP',anim:'flip',desc:'Flip the battlefield like a dinner table.'},
    {name:'Meteor Splitter',mp:14,dmg:[2800,3700],ch:3,banner:'SPLIT!',anim:'uppercut',desc:'One rising blow. Big rocks become small rocks.'},
-   {name:'Serious Headbutt',mp:18,dmg:[3600,4600],ch:6,banner:'SERIOUS HEADBUTT',anim:'ram',desc:'Forehead first. Deeply unfair.'},
+   {name:'Serious Headbutt',mp:18,st:{k:'stun',ch:0.45,t:1},dmg:[3600,4600],ch:6,banner:'SERIOUS HEADBUTT',anim:'ram',desc:'Forehead first. Deeply unfair.'},
    {name:'Omni-Directional Punch',mp:22,dmg:[4200,5400],ch:9,banner:'EVERYWHERE',anim:'omni',desc:'Punches arriving from every direction at once.'},
   ]},
  genos:{key:'genos',name:'GENOS',full:'Genos \u2014 Demon Cyborg (S-Class)',css:'#e8a020',hp:430,mp:110,build:function(){return buildGenos();},
   moves:[
    {name:'Machine Gun Blows',mp:0,dmg:[250,350],basic:true,desc:'A hail of piston-driven strikes. Free.'},
-   {name:'Incineration Cannon',mp:14,dmg:[470,650],banner:'INCINERATE',desc:'Palm cannons. Everything downrange burns.'},
+   {name:'Incineration Cannon',st:{k:'burn',ch:0.55,t:3},mp:14,dmg:[470,650],banner:'INCINERATE',desc:'Palm cannons. Everything downrange burns.'},
    {name:'Core Reroute',mp:10,heal:true,amt:[90,130],desc:'Reroute the core \u2014 self-repair and restore HP.'},
    {name:'Arms Mode',mp:20,dmg:[640,840],banner:'ARMS MODE',desc:'Swap to heavy combat arms. Maximum output.'},
-   {name:'Incinerate: Maximum',mp:24,dmg:[760,980],ch:5,banner:'MAX OUTPUT',desc:'New core installed. New ceiling. Burn it all.'},
-   {name:'Rocket Arm',mp:22,dmg:[950,1250],ch:5,banner:'ROCKET ARM',anim:'rocket',desc:'Detach. Launch. Devastate. Retrieve. Reattach.'},
+   {name:'Incinerate: Maximum',mp:24,st:{k:'burn',ch:0.7,t:3},dmg:[760,980],ch:5,banner:'MAX OUTPUT',desc:'New core installed. New ceiling. Burn it all.'},
+   {name:'Rocket Arm',mp:22,st:{k:'burn',ch:0.5,t:2},dmg:[950,1250],ch:5,banner:'ROCKET ARM',anim:'rocket',desc:'Detach. Launch. Devastate. Retrieve. Reattach.'},
    {name:'Blitz Shot',mp:16,dmg:[560,760],ch:8,banner:'BLITZ',anim:'multibeam',desc:'The anti-Garou upgrade package.'},
   ]},
  mumen:{key:'mumen',name:'MUMEN RIDER',full:'Mumen Rider \u2014 Cyclist for Justice (C-Class)',css:'#3a9a4a',hp:650,mp:70,build:function(){return buildMumen();},
@@ -1415,29 +1478,29 @@ var CHAR = {
    {name:'Rock Smashing Fist',mp:0,dmg:[310,430],basic:true,desc:'Fifty years of fundamentals. Free.'},
    {name:'Water Stream Fist',mp:12,dmg:[530,710],banner:'FLOWING WATER',desc:'Redirect everything. Break what remains.'},
    {name:'Whirlwind Deflection',mp:8,shield:true,desc:'A circling guard that nothing gets through.'},
-   {name:'Exploding Heart Release',mp:20,dmg:[730,960],banner:'EXPLODING FIST',desc:'The technique he saves for real monsters.'},
+   {name:'Exploding Heart Release',mp:20,st:{k:'stun',ch:0.3,t:1},dmg:[730,960],banner:'EXPLODING FIST',desc:'The technique he saves for real monsters.'},
    {name:'Water Stream Rock Smashing Fist',mp:24,dmg:[820,1060],ch:8,banner:'TRUE FIST',desc:'The complete art, held back until now.'},
   ]},
  atomic:{key:'atomic',name:'ATOMIC SAMURAI',full:'Atomic Samurai \u2014 S-Class Blade Master (NOT middle aged)',css:'#c83a4a',hp:500,mp:100,build:function(){return buildAtomic();},
   moves:[
    {name:'Iaido Draw',mp:0,dmg:[280,380],basic:true,desc:'One draw. One cut. Free.'},
-   {name:'Atomic Slash',mp:14,dmg:[500,680],banner:'ATOMIC SLASH',desc:'A hundred cuts before the sword is even seen.'},
+   {name:'Atomic Slash',mp:14,st:{k:'bleed',ch:0.55,t:3},dmg:[500,680],banner:'ATOMIC SLASH',desc:'A hundred cuts before the sword is even seen.'},
    {name:'Sheathed Focus',mp:8,shield:true,desc:'Perfect stillness. Blocks the next hit.'},
-   {name:'Hundredfold Cleave',mp:20,dmg:[660,880],banner:'100-FOLD',desc:'The air itself falls to pieces.'},
-   {name:'Atomic Zanshin',mp:24,dmg:[820,1080],ch:10,banner:'ZANSHIN',desc:'The final form of the draw, learned in the crater war.'},
+   {name:'Hundredfold Cleave',mp:20,st:{k:'bleed',ch:0.65,t:3},dmg:[660,880],banner:'100-FOLD',desc:'The air itself falls to pieces.'},
+   {name:'Atomic Zanshin',mp:24,st:{k:'bleed',ch:0.75,t:3},dmg:[820,1080],ch:10,banner:'ZANSHIN',desc:'The final form of the draw, learned in the crater war.'},
   ]},
  flash:{key:'flash',name:'FLASHY FLASH',full:'Flashy Flash \u2014 The Fastest Hero Alive (S-Class)',css:'#c8c4e8',hp:410,mp:110,build:function(){return buildFlash();},
   moves:[
    {name:'Flash Strike',mp:0,dmg:[300,400],basic:true,desc:'You blinked. It already landed. Free.'},
-   {name:'Flashy Slash',mp:14,dmg:[520,700],banner:'FLASHY SLASH',desc:'A thousand cuts of light.'},
+   {name:'Flashy Slash',mp:14,st:{k:'bleed',ch:0.45,t:2},dmg:[520,700],banner:'FLASHY SLASH',desc:'A thousand cuts of light.'},
    {name:'Afterimage Step',mp:8,shield:true,desc:'Hit the afterimage. He is already elsewhere.'},
-   {name:'Speed-o\u2019-Light Fist',mp:20,dmg:[680,900],banner:'LIGHTSPEED',desc:'Faster than the sound of the hit.'},
+   {name:'Speed-o\u2019-Light Fist',mp:20,st:{k:'stun',ch:0.25,t:1},dmg:[680,900],banner:'LIGHTSPEED',desc:'Faster than the sound of the hit.'},
    {name:'Flashy Finale',mp:24,dmg:[840,1100],ch:11,banner:'FINALE',desc:'Over in a Flashy Flash. Literally.'},
   ]},
  child:{key:'child',name:'CHILD EMPEROR',full:'Child Emperor \u2014 Boy Genius, S-Class Rank 5 (actually Wild Emperor)',css:'#48b878',hp:380,mp:130,build:function(){return buildChild();},
   moves:[
-   {name:'Gadget Jab',mp:0,dmg:[220,320],basic:true,anim:'zap',desc:'A taser-glove from the backpack. Free.'},
-   {name:'Brave Giant Fist',mp:16,dmg:[480,660],banner:'BRAVE GIANT',anim:'bigfist',desc:'The backpack unfolds into a mech fist.'},
+   {name:'Gadget Jab',mp:0,st:{k:'stun',ch:0.15,t:1},dmg:[220,320],basic:true,anim:'zap',desc:'A taser-glove from the backpack. Free.'},
+   {name:'Brave Giant Fist',mp:16,st:{k:'stun',ch:0.25,t:1},dmg:[480,660],banner:'BRAVE GIANT',anim:'bigfist',desc:'The backpack unfolds into a mech fist.'},
    {name:'Repair Drone',mp:10,heal:true,amt:[100,150],desc:'A drone patches him up mid-fight.'},
    {name:'Sensor Barrier',mp:8,shield:true,desc:'Predicts the hit before it\u2019s even thrown.'},
    {name:'Okame-chan Strike',mp:22,dmg:[640,860],ch:11,banner:'OKAME-CHAN',anim:'bigfist',desc:'The big robot. The REALLY big robot.'},
@@ -1448,7 +1511,7 @@ var CHAR = {
    {name:'Serious Kick',mp:14,dmg:[560,740],banner:'SERIOUS KICK',anim:'uppercut',desc:'Learned from watching HIM. One leg, full conviction.'},
    {name:'Void Phoenix Roaring Fire Kick',mp:18,dmg:[620,820],banner:'PHOENIX KICK',desc:'The Void Fist\u2019s signature rising blaze.'},
    {name:'Whirlwind Water Stream Kick',mp:16,dmg:[540,720],banner:'WHIRLWIND',desc:'A spinning flood of kicks.'},
-   {name:'Void Sky Dragon Fist',mp:20,dmg:[680,900],banner:'SKY DRAGON',desc:'The style\u2019s highest form, thrown like it\u2019s nothing.'},
+   {name:'Void Sky Dragon Fist',mp:20,st:{k:'stun',ch:0.3,t:1},dmg:[680,900],banner:'SKY DRAGON',desc:'The style\u2019s highest form, thrown like it\u2019s nothing.'},
    {name:'Counter Stance',mp:8,shield:true,desc:'Read the hit, roll it off. Blocks the next attack.'},
    {name:'Second Wind',mp:12,heal:true,amt:[110,160],desc:'Grit his teeth, get back up, grin anyway.'},
    {name:'Hundred-Kick Barrage',mp:24,dmg:[820,1060],ch:11,banner:'100 KICKS',desc:'What a genius does when he finally trains.'},
@@ -1456,17 +1519,17 @@ var CHAR = {
  sneck:{key:'sneck',name:'SNECK',full:'Sneck \u2014 A-Class Rank 38, Biting Snake Fist (reformed Rookie Crusher)',css:'#8a5ac8',hp:430,mp:90,build:function(){return buildSneck();},
   moves:[
    {name:'Biting Snake Fist',mp:0,dmg:[240,330],basic:true,desc:'Coiling strikes from odd angles. Free.'},
-   {name:'Snake Bite',mp:12,dmg:[440,600],banner:'SNAKE BITE',desc:'Two fangs of the fist, sunk deep.'},
+   {name:'Snake Bite',mp:12,st:{k:'venom',ch:0.65,t:3},dmg:[440,600],banner:'SNAKE BITE',desc:'Two fangs of the fist, sunk deep.'},
    {name:'Coiled Guard',mp:8,shield:true,desc:'Slither around the blow. Blocks the next hit.'},
-   {name:'Fang Barrage',mp:18,dmg:[560,760],banner:'FANG BARRAGE',desc:'A dozen strikes before the first lands.'},
-   {name:'Rookie Crusher',mp:22,dmg:[640,860],ch:9,banner:'ROOKIE CRUSHER',desc:'The old title, finally earning its name.'},
+   {name:'Fang Barrage',mp:18,st:{k:'venom',ch:0.75,t:3},dmg:[560,760],banner:'FANG BARRAGE',desc:'A dozen strikes before the first lands.'},
+   {name:'Rookie Crusher',mp:22,dmg:[640,860],ch:9,st:{k:'venom',ch:0.6,t:3},banner:'ROOKIE CRUSHER',desc:'The old title, finally earning its name.'},
   ]},
  fubuki:{key:'fubuki',name:'FUBUKI',full:'Fubuki \u2014 The Blizzard of Hell, B-Class Rank 1',css:'#2aa87a',hp:440,mp:140,build:function(){return buildFubuki();},
   moves:[
    {name:'Throwing Rocks',mp:0,dmg:[250,350],basic:true,desc:'Telekinetic gravel. Free, and surprisingly rude.'},
    {name:'Spinning Whirlwind Attack',mp:14,dmg:[500,680],banner:'WHIRLWIND',anim:'vortex',desc:'A psychic cyclone that shreds the arena.'},
-   {name:'Psychic Rock Maelstrom',mp:20,dmg:[660,880],banner:'MAELSTROM',desc:'Half the street, airborne and aimed.'},
-   {name:'Make You Wish You Died Dead',mp:26,dmg:[820,1080],banner:'WISH YOU DIED DEAD',anim:'crush',desc:'Her signature threat, weaponized verbatim.'},
+   {name:'Psychic Rock Maelstrom',mp:20,st:{k:'weaken',ch:0.55,t:2},dmg:[660,880],banner:'MAELSTROM',desc:'Half the street, airborne and aimed.'},
+   {name:'Make You Wish You Died Dead',mp:26,st:{k:'weaken',ch:0.75,t:3},dmg:[820,1080],banner:'WISH YOU DIED DEAD',anim:'crush',desc:'Her signature threat, weaponized verbatim.'},
    {name:'Blizzard Group Attack',mp:22,dmg:[700,920],fx:'blizzard',banner:'BLIZZARD GROUP!!',desc:'The entire B-Class squad, in suits, at a full sprint.'},
   ]},
  mecha:{key:'mecha',name:'MECHA SAITAMA',full:'Mecha Saitama \u2014 The Mad Cyborg, reborn on the Saitama Training Regimen',css:'#e8c83a',hp:2800,mp:110,build:function(){return buildMechaS();},
@@ -1475,7 +1538,7 @@ var CHAR = {
    {name:'Consecutive Rocket Punches',mp:14,dmg:[1860,2460],banner:'CONSECUTIVE (ROBOTIC)',anim:'barrage',desc:'A blur of ordinary fists, mass-produced.'},
    {name:'Steel Sideways Jumps',mp:8,shield:true,desc:'Chassis afterimages. Blocks the next hit.'},
    {name:'Training Regimen',mp:10,heal:true,amt:[360,510],desc:'100 push-ups, 100 sit-ups, 100 squats, 10km \u2014 mid-battle.'},
-   {name:'SERIOUS LASER',mp:24,dmg:[2640,3450],ch:9,banner:'SERIOUS LASER',anim:'laser',desc:'What he imagines a Serious Punch looks like.'},
+   {name:'SERIOUS LASER',mp:24,st:{k:'burn',ch:0.6,t:3},dmg:[2640,3450],ch:9,banner:'SERIOUS LASER',anim:'laser',desc:'What he imagines a Serious Punch looks like.'},
   ]},
 };
 var UNLOCK_AT = {1:'genos', 4:['mumen','fubuki'], 6:'bang', 7:'atomic', 8:'flash', 10:'child'}; // hero(es) join the patrol roster after clearing this chapter index
@@ -1515,7 +1578,7 @@ function applyLevel(healFull){
 function makeFighter(key){
   var d=CHAR[key];
   var hb=heroBonus(key), hhp=Math.floor(scaledHp(d.hp)*hb), hmp=Math.floor(scaledMp(d.mp)*hb);
-  return {key:key, def:d, hp:hhp, maxHp:hhp, mp:hmp, maxMp:hmp, shield:0, guarding:0, mesh:null};
+  return {key:key, def:d, hp:hhp, maxHp:hhp, mp:hmp, maxMp:hmp, shield:0, guarding:0, status:{}, mesh:null};
 }
 function setParty(keys){ B.rosterKeys=keys.slice(0,4); B.party=B.rosterKeys.map(makeFighter); B.serious=0; }
 function partyList(){ return B.party.map(function(f,i){ return {k:'p'+i, f:f, name:f.def.name, css:f.def.css}; }); }
@@ -1628,8 +1691,10 @@ var STORY = [
    ],
    outro:[
     {n:'CARNAGE KABUTO', t:"A hundred of everything?! Ten kilometers?! EVERY DAY?! You're lying... nobody gets THAT strong off a WORKOUT PLAN!!"},
-    {n:'GENOS', t:"(taking notes at incredible speed) ...and no air conditioning, summer or winter. Understood. Beginning the regimen immediately."},
-    {n:'SAITAMA', t:"See? Nobody believes me. I TELL people the secret and they just get mad at me."},
+    {n:'GENOS', t:"For once the monster and I agree. Teacher, with respect \u2014 that is ORDINARY STRENGTH TRAINING. A warm-up. There is no possibility that regimen produced this output. Artificial cells? A hidden reactor? Gene therapy? REVEAL YOUR TRUE SECRET."},
+    {n:'SAITAMA', t:"That IS the secret! Why does everyone... look, the important part is you keep going even when your body wants to quit. Every single day. That's it. That's the whole thing."},
+    {n:'GENOS', t:"(taking notes at incredible speed while visibly not believing a word) Unverifiable. Implausible. Statistically impossible. ...Beginning the regimen immediately anyway. And no air conditioning, summer or winter \u2014 noted."},
+    {n:'SAITAMA', t:"See? Nobody believes me. I TELL people the secret and they just get mad at me. Even my own disciple."},
    ]},
  { intro:[
     {n:'CH.04 \u2014 THE FALLING SKY', t:"Sirens howl across Z-City. A Dragon-level meteor tears through the clouds, minutes from erasing the map. There is nowhere to run and no time to try. Someone has to hit the sky back."},
@@ -1985,7 +2050,7 @@ function showJobIntro(){
 }
 function beginBattle(){
   var job=JOBS[B.jobIndex];
-  B.enemy={name:job.name.toUpperCase(), hp:job.hp, maxHp:job.hp, atk:job.atk, kind:job.kind};
+  B.enemy={name:job.name.toUpperCase(), hp:job.hp, maxHp:job.hp, atk:job.atk, kind:job.kind, status:{}};
   B.busy=false; B.turn='p0'; B._backup=false;
   buildArena();
   partyList().forEach(function(p){ reviveFighterMesh(p.k); });
@@ -2064,6 +2129,63 @@ function renderDeck(){
   mk('', '\ud83d\udee1 DEFEND', 'Brace \u2014 halve next hit + a little HP', '', function(){ doDefend(); });
 }
 function addMeter(n){ B.serious=Math.min(100,B.serious+n); }
+// ── STATUS EFFECTS ──
+var ST_ICON={burn:'\ud83d\udd25', bleed:'\ud83e\ude78', venom:'\u2620', stun:'\ud83d\udcab', weaken:'\ud83d\udca2'};
+var ST_DOT={burn:0.030, bleed:0.025, venom:0.030}; // % of enemy max HP per turn
+var BOSS_ST={seaking:{k:'venom',ch:0.5,t:3}, mosquito:{k:'venom',ch:0.4,t:2}, boros:{k:'burn',ch:0.4,t:2},
+             gouketsu:{k:'burn',ch:0.3,t:2}, meteor:{k:'burn',ch:0.5,t:2}, garouCosmic:{k:'burn',ch:0.5,t:3},
+             psykos:{k:'weaken',ch:0.4,t:2}, orochi:{k:'burn',ch:0.4,t:2}};
+function stIcons(st){ var s=''; for(var k in (st||{})){ if(st[k]&&st[k].t>0) s+=ST_ICON[k]||''; } return s; }
+function updateEStatus(){ if(B.enemy) $('eName').textContent=B.enemy.name+(stIcons(B.enemy.status)?' '+stIcons(B.enemy.status):''); }
+function applyEnemyStatus(mv){ // hero move → enemy affliction
+  if(!mv.st||!B.enemy||B.enemy.hp<=0) return;
+  if(Math.random()>mv.st.ch) return;
+  B.enemy.status=B.enemy.status||{};
+  var cur=B.enemy.status[mv.st.k];
+  B.enemy.status[mv.st.k]={t:Math.max(cur?cur.t:0, mv.st.t)};
+  var col={burn:'#ff7a1a',bleed:'#e05a4a',venom:'#8a5ac8',stun:'#f0d820',weaken:'#2aa87a'}[mv.st.k];
+  pop(ST_ICON[mv.st.k]+' '+mv.st.k.toUpperCase(), col, ePos());
+  setMsg('The enemy is afflicted: '+mv.st.k.toUpperCase()+' ('+mv.st.t+' turns)!','');
+  updateEStatus();
+}
+function applyHeroStatus(f,key){ // boss kind → hero affliction
+  var spec=BOSS_ST[B.enemy&&B.enemy.kind]; if(!spec||f.hp<=0) return;
+  if(spec.k==='weaken'||spec.k==='stun') return; // heroes only suffer DoTs
+  if(Math.random()>spec.ch) return;
+  f.status=f.status||{};
+  var cur=f.status[spec.k];
+  f.status[spec.k]={t:Math.max(cur?cur.t:0, spec.t)};
+  var col={burn:'#ff7a1a',venom:'#8a5ac8'}[spec.k];
+  pop(ST_ICON[spec.k]+' '+spec.k.toUpperCase(), col, posOf(key).clone().setY(2));
+  setMsg(f.def.name+' is afflicted: '+spec.k.toUpperCase()+'!','');
+}
+function tickEnemyStatus(){ // runs at the top of the monster's turn
+  if(!B.enemy||B.enemy.hp<=0||!B.enemy.status) return 0;
+  var total=0;
+  ['burn','bleed','venom'].forEach(function(k){
+    var s=B.enemy.status[k]; if(!s||s.t<=0) return;
+    var d=Math.max(1,Math.floor(B.enemy.maxHp*ST_DOT[k]));
+    B.enemy.hp=Math.max(0,B.enemy.hp-d); total+=d;
+    var col={burn:'#ff7a1a',bleed:'#e05a4a',venom:'#8a5ac8'}[k];
+    pop(d, col, ePos()); s.t--;
+    if(k==='burn') try{ auraBurst(ePos(),'#ff7a1a',3); }catch(e){}
+  });
+  if(total>0){ try{ hitSpirit('#ff7a1a'); }catch(e){} setMsg('Afflictions gnaw at the monster \u2014 '+total+' damage!',''); }
+  updateEStatus();
+  return total;
+}
+function tickHeroStatus(){ // hero DoTs, same phase
+  partyList().forEach(function(p){
+    var f=p.f; if(f.hp<=0||!f.status) return;
+    ['burn','venom'].forEach(function(k){
+      var s=f.status[k]; if(!s||s.t<=0) return;
+      var d=Math.max(1,Math.floor(f.maxHp*0.07));
+      f.hp=Math.max(0,f.hp-d); s.t--;
+      var col={burn:'#ff7a1a',venom:'#8a5ac8'}[k];
+      pop(d, col, posOf(p.k).clone().setY(1.6));
+    });
+  });
+}
 function meteorSplitNote(){
   if(!B.enemy||B.enemy.kind!=='meteor'||B.enemy.hp<=0) return;
   var pct=B.enemy.hp/B.enemy.maxHp, s=(spiritMesh&&spiritMesh.userData.baseScale)||1;
@@ -2145,6 +2267,7 @@ async function _doActor(f,mv){
     var dmg=pdmg(mv.dmg,f.key); B.enemy.hp=Math.max(0,B.enemy.hp-dmg); hitSpirit(f.def.css); pop(dmg,f.def.css,ePos());
     setMsg(f.def.name+': "'+mv.name+'!" '+dmg+' damage!','');
     addMeter(f.key==='saitama'?8:12);
+    applyEnemyStatus(mv);
     meteorSplitNote();
   }
   renderHud(); await sleep(650);
@@ -2430,6 +2553,7 @@ function animSerious(f){
 
 function disableDeck(){ document.querySelectorAll('#cmdGrid .cmd').forEach(function(b){ b.disabled=true; }); }
 function hideDeck(on){ var d=$('deck'); if(d){ if(on) d.classList.add('hidden'); else d.classList.remove('hidden'); } }
+function cureStatus(f){ if(f) f.status={}; }
 function itemCount(){ return (B.items.herb||0)+(B.items.charm||0); }
 function itemLabel(){ return 'Kit x'+(B.items.herb||0)+' \u00b7 Drink x'+(B.items.charm||0); }
 async function useItem(){
@@ -2445,8 +2569,8 @@ async function _useItem(){
   B.busy=true; _deckView='root'; hideDeck(true);
   if(use==='herb'){ B.items.herb--; var h=90;
     partyList().forEach(function(p){ if(p.f.hp<=0) return;
-      p.f.hp=Math.min(p.f.maxHp,p.f.hp+h); healPose(meshOf(p.k)); pop('+'+h,'#48f878',posOf(p.k).clone().setY(2)); });
-    setMsg('Used a First-Aid Kit! The whole squad recovers '+h+' HP.',''); }
+      p.f.hp=Math.min(p.f.maxHp,p.f.hp+h); cureStatus(p.f); healPose(meshOf(p.k)); pop('+'+h,'#48f878',posOf(p.k).clone().setY(2)); });
+    setMsg('Used a First-Aid Kit! The whole squad recovers '+h+' HP \u2014 afflictions cured.',''); }
   else { B.items.charm--; var m=30;
     partyList().forEach(function(p){ p.f.mp=Math.min(p.f.maxMp,p.f.mp+m); });
     auraBurst(rPos().clone().setY(1.2),'#38e0c8',5); pop('+MP','#38e0c8',rPos().clone().setY(2));
@@ -2485,6 +2609,22 @@ async function enemyTurn(){
 async function _enemyTurn(){
   B.busy=true; try{ renderDeck(); }catch(e){}
   await sleep(400);
+  // afflictions tick first — the monster can burn out before it swings
+  tickEnemyStatus(); tickHeroStatus();
+  try{ renderHud(); }catch(e){}
+  if(checkWin()) return;
+  if(checkLose()) return;
+  // stunned: the monster loses its turn
+  if(B.enemy.status && B.enemy.status.stun && B.enemy.status.stun.t>0){
+    B.enemy.status.stun.t--;
+    banner('STUNNED!','#f0d820'); updateEStatus();
+    setMsg('The monster reels, unable to act!','');
+    await sleep(700);
+    toPlayerTurn();
+    setMsg(nameOf(B.turn)+' presses the advantage. Your move.','');
+    return;
+  }
+  await sleep(200);
   try{ animEnemy(); flash('rgba(123,77,221,.25)'); }catch(e){}
   // only strike someone still standing
   var live=partyList().filter(function(p){ return p.f.hp>0; });
@@ -2492,11 +2632,14 @@ async function _enemyTurn(){
   var pick = live[Math.floor(Math.random()*live.length)];
   var t = pick.f, key = pick.k;
   var pos = posOf(key);
-  var dmg = Math.max(1, Math.floor(B.enemy.atk*(0.8+Math.random()*0.5)));
+  var atkMul=(B.enemy.status && B.enemy.status.weaken && B.enemy.status.weaken.t>0)?0.6:1;
+  if(atkMul<1) B.enemy.status.weaken.t--;
+  var dmg = Math.max(1, Math.floor(B.enemy.atk*atkMul*(0.8+Math.random()*0.5)));
   await sleep(350);
   if(t.shield){ t.shield=0; pop('BLOCK','#f0d820',pos.clone().setY(2)); setMsg(nameOf(key)+'\u2019s guard absorbs the strike!',''); }
   else { if(t.guarding){ dmg=Math.floor(dmg*0.5); t.guarding=0; } t.hp=Math.max(0,t.hp-dmg); recoil(meshOf(key)); pop(dmg,'#ff6868',pos.clone().setY(1.4));
-    setMsg('The monster lashes out \u2014 '+nameOf(key)+' takes '+dmg+'!', key==='mob'?'mob':''); addMeter(8); }
+    setMsg('The monster lashes out'+(atkMul<1?' weakly':'')+' \u2014 '+nameOf(key)+' takes '+dmg+'!', key==='mob'?'mob':''); addMeter(8);
+    applyHeroStatus(t,key); }
   try{ renderHud(); }catch(e){} await sleep(650);
   if(checkLose()) return;
   // hand control back to the first teammate still up
@@ -2949,7 +3092,7 @@ function startSideQuest(){
 }
 function beginQuestBattle(q){
   var s=q.monster;
-  B.enemy={name:s.name.toUpperCase(), hp:s.hp, maxHp:s.hp, atk:s.atk, kind:s.kind};
+  B.enemy={name:s.name.toUpperCase(), hp:s.hp, maxHp:s.hp, atk:s.atk, kind:s.kind, status:{}};
   B._wild=s; B._fromExplore=true;
   B.turn='p0'; B.busy=false; _deckView='root';
   $('joy').style.display='none';
@@ -3118,7 +3261,7 @@ function startWildEncounter(){
   var pool=WILD_SPIRITS.filter(function(s){ return s.hp <= (400 + DISTRICTS[EX.district].danger*400)*100; });
   if(!pool.length) pool=WILD_SPIRITS;
   var s=pool[Math.floor(Math.random()*pool.length)];
-  B.enemy={name:s.name.toUpperCase(), hp:s.hp, maxHp:s.hp, atk:s.atk};
+  B.enemy={name:s.name.toUpperCase(), hp:s.hp, maxHp:s.hp, atk:s.atk, kind:s.kind, status:{}};
   B._wild=s; B._fromExplore=true;
   B.turn='reigen'; B.busy=false; _deckView='root';
   $('joy').style.display='none';
